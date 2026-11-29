@@ -31,12 +31,32 @@ class Guardian extends Model
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Student Relationship
+    |--------------------------------------------------------------------------
+    */
+
     public function students()
     {
-        return $this->belongsToMany(Student::class)
-            ->withPivot(['relationship', 'is_primary'])
-            ->withTimestamps();
+        return $this->belongsToMany(
+            Student::class,
+            'student_guardian',
+            'guardian_id',
+            'student_id'
+        )
+        ->withPivot([
+            'relationship',
+            'is_primary',
+        ])
+        ->withTimestamps();
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SMS Notifications Relationship
+    |--------------------------------------------------------------------------
+    */
 
     public function smsNotifications()
     {

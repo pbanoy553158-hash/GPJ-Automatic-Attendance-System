@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Services\DualVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 class DeviceVerificationController extends Controller
 {
@@ -31,12 +30,13 @@ class DeviceVerificationController extends Controller
         if (!$device) {
             return response()->json([
                 'success' => false,
+                'verified' => false,
                 'message' => 'Device authentication failed.',
             ], 401);
         }
 
         $result = $verificationService->verify(
-            $device->device_id,
+            $device,
             $validated['event_id'],
             $validated['rfid_uid'],
             (int) $validated['fingerprint_template_id'],
@@ -45,13 +45,20 @@ class DeviceVerificationController extends Controller
                 : null
         );
 
-        $device->forceFill([
-            'last_attendance_at' => now(),
-            'last_error' => $result['success']
-                ? null
-                : $result['message'],
-        ])->save();
+        if ($result['attendance_recorded'] ?? false) {
+            $device->forceFill([
+                'last_attendance_at' => now(),
+                'last_error' => null,
+            ])->save();
+        } elseif (!($result['verified'] ?? false)) {
+            $device->forceFill([
+                'last_error' => $result['message'],
+            ])->save();
+        }
 
-        return response()->json($result, $result['success'] ? 200 : 422);
+        return response()->json(
+            $result,
+            ($result['verified'] ?? false) ? 200 : 422
+        );
     }
 }

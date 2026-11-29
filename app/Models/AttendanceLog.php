@@ -9,6 +9,7 @@ class AttendanceLog extends Model
     protected $fillable = [
         'student_id',
         'device_id',
+        'event_id',
         'event_type',
         'rfid_uid',
         'fingerprint_template_id',

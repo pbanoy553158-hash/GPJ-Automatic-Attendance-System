@@ -35,37 +35,87 @@ class Student extends Model
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Guardian Relationship
+    |--------------------------------------------------------------------------
+    */
+
     public function guardians()
     {
-        return $this->belongsToMany(Guardian::class)
-            ->withPivot(['relationship', 'is_primary'])
-            ->withTimestamps();
+        return $this->belongsToMany(
+            Guardian::class,
+            'student_guardian',
+            'student_id',
+            'guardian_id'
+        )
+        ->withPivot([
+            'relationship',
+            'is_primary',
+        ])
+        ->withTimestamps();
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RFID Relationship
+    |--------------------------------------------------------------------------
+    */
 
     public function rfidCards()
     {
         return $this->hasMany(RfidCard::class);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Fingerprint Relationship
+    |--------------------------------------------------------------------------
+    */
+
     public function fingerprintTemplates()
     {
         return $this->hasMany(FingerprintTemplate::class);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Attendance Relationship
+    |--------------------------------------------------------------------------
+    */
 
     public function attendance()
     {
         return $this->hasMany(Attendance::class);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Approved Absences Relationship
+    |--------------------------------------------------------------------------
+    */
+
     public function approvedAbsences()
     {
         return $this->hasMany(ApprovedAbsence::class);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Attendance Logs Relationship
+    |--------------------------------------------------------------------------
+    */
+
     public function attendanceLogs()
     {
         return $this->hasMany(AttendanceLog::class);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Full Name Accessor
+    |--------------------------------------------------------------------------
+    */
 
     public function getFullNameAttribute(): string
     {

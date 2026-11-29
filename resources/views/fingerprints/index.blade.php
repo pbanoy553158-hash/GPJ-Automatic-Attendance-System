@@ -5,60 +5,472 @@
 @section('page-heading', 'Fingerprint Management')
 
 @section('content')
-<div class="container-fluid px-0">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <h4 class="fw-bold mb-1">Fingerprint Templates</h4>
-            <p class="text-muted mb-0">
-                Manage AS608 fingerprint slot assignments.
-            </p>
-        </div>
+<style>
+    .management-page { max-width: 1500px; margin: auto; }
 
-        <a href="{{ route('fingerprints.create') }}" class="btn btn-primary">
-            <i class="bi bi-fingerprint me-1"></i>
-            Add Fingerprint Mapping
-        </a>
+    .management-hero {
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        border-radius: 20px;
+        background: linear-gradient(120deg, #172033, #263b59);
+        color: #fff;
+        margin-bottom: 25px;
+    }
+
+    .management-hero::after {
+        content: "";
+        position: absolute;
+        width: 230px;
+        height: 230px;
+        border: 35px solid rgba(255,255,255,.055);
+        border-radius: 50%;
+        right: -55px;
+        top: -100px;
+        pointer-events: none;
+    }
+
+    .hero-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255,255,255,.13);
+        font-size: 27px;
+        flex-shrink: 0;
+    }
+
+    .management-card {
+        background: var(--bs-body-bg);
+        border: 1px solid #ececec;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 3px 14px rgba(0,0,0,.035);
+    }
+
+    .management-card-header {
+        padding: 20px 22px;
+        border-bottom: 1px solid #eeeeee;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 13px;
+        flex-wrap: wrap;
+    }
+
+    .management-card-title {
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+
+    .management-card-subtitle {
+        font-size: 13px;
+        color: #888;
+        margin: 0;
+    }
+
+    .section-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(232,121,36,.10);
+        color: #e87924;
+        font-size: 19px;
+        flex-shrink: 0;
+    }
+
+    .management-filters {
+        padding: 20px 22px;
+        border-bottom: 1px solid #eeeeee;
+    }
+
+    .management-page .form-label {
+        font-size: 13px;
+        font-weight: 650;
+        margin-bottom: 7px;
+        color: #555;
+    }
+
+    .management-page .form-control,
+    .management-page .form-select {
+        height: 42px;
+        min-height: 42px;
+        border-radius: 9px;
+        font-size: 13px;
+        border-color: #dedede;
+        box-shadow: none;
+    }
+
+    .management-page .form-control:focus,
+    .management-page .form-select:focus {
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232,121,36,.10);
+    }
+
+    .management-page .form-control::placeholder {
+        color: #a0a0a0;
+        font-size: 13px;
+    }
+
+    .management-page .btn {
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .btn-filter {
+        height: 42px;
+        background: #e87924;
+        border: 1px solid #e87924;
+        color: #fff;
+        padding: 0 18px;
+    }
+
+    .btn-filter:hover,
+    .btn-filter:focus {
+        background: #d96b18;
+        border-color: #d96b18;
+        color: #fff;
+    }
+
+    .btn-reset {
+        height: 42px;
+        padding: 0 17px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .management-table {
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .management-table thead th {
+        background: #fafafa;
+        color: #777;
+        padding: 14px 15px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .035em;
+        font-weight: 750;
+        border-bottom: 1px solid #eeeeee;
+    }
+
+    .management-table tbody td {
+        padding: 14px 15px;
+        font-size: 13px;
+        vertical-align: middle;
+        border-color: #eeeeee;
+    }
+
+    .management-table tbody tr:hover {
+        background: #fffaf5;
+    }
+
+    .management-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .template-slot {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border: 1px solid #f4dfce;
+        border-radius: 8px;
+        background: #fff7f0;
+        color: #b65c19;
+        font-family: monospace;
+        font-weight: 700;
+        font-size: 12px;
+    }
+
+    .management-avatar-placeholder {
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: #fff3e8;
+        color: #e87924;
+        font-size: 18px;
+    }
+
+    .management-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 10px;
+        border-radius: 30px;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .management-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .management-actions .btn {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+    }
+
+    .management-empty {
+        text-align: center;
+        padding: 48px 20px !important;
+        white-space: normal;
+    }
+
+    .management-empty i {
+        font-size: 38px;
+        color: #b5b5b5;
+    }
+
+    .management-empty-title {
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 5px;
+    }
+
+    .management-empty-text {
+        color: #888;
+        font-size: 12px;
+        margin: 0;
+    }
+
+    .management-pagination {
+        padding: 16px 22px;
+        border-top: 1px solid #eeeeee;
+    }
+
+    .management-breadcrumb {
+        font-size: 12px;
+        color: var(--bs-secondary-color);
+    }
+
+    @media(max-width:767px) {
+        .management-hero { padding: 21px; }
+        .management-card-header { padding: 16px 18px; }
+        .management-filters { padding: 17px 18px; }
+        .management-pagination { padding: 15px 18px; }
+        .management-hero .btn { width: 100%; }
+    }
+</style>
+
+<div class="management-page">
+
+    {{-- PAGE HEADER --}}
+    <div class="management-hero">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 position-relative"
+             style="z-index:1;">
+
+            <div class="d-flex align-items-center gap-3">
+                <div class="hero-icon">
+                    <i class="bi bi-fingerprint"></i>
+                </div>
+
+                <div>
+                    <h3 class="fw-bold mb-1">Fingerprint Management</h3>
+                    <p class="mb-0 text-white-50" style="font-size:13px;">
+                        Manage AS608 fingerprint templates assigned to students.
+                    </p>
+                </div>
+            </div>
+
+            <a href="{{ route('fingerprints.create') }}" class="btn btn-light px-3 py-2">
+                <i class="bi bi-plus-circle me-1"></i>
+                Add Fingerprint
+            </a>
+
+        </div>
     </div>
 
-    <div class="card border-0 shadow-sm">
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead>
+    {{-- BREADCRUMB --}}
+    <div class="management-breadcrumb mb-4">
+        <i class="bi bi-house-door me-1"></i>
+        Dashboard
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="fw-semibold text-body">Fingerprint Management</span>
+    </div>
+
+    {{-- MAIN CARD --}}
+    <div class="management-card">
+
+        {{-- CARD HEADER --}}
+        <div class="management-card-header">
+            <div class="d-flex align-items-center gap-3">
+                <div class="section-icon">
+                    <i class="bi bi-fingerprint"></i>
+                </div>
+
+                <div>
+                    <h6 class="management-card-title">
+                        Registered Fingerprint Templates
+                    </h6>
+
+                    <p class="management-card-subtitle">
+                        View and manage AS608 fingerprint mappings.
+                    </p>
+                </div>
+            </div>
+
+            <span class="badge rounded-pill bg-light text-dark border px-3 py-2"
+                  style="font-size:12px;">
+                {{ $templates->total() }} Records
+            </span>
+        </div>
+
+        {{-- FILTERS --}}
+        <div class="management-filters">
+            <form method="GET"
+                  action="{{ route('fingerprints.index') }}"
+                  class="row g-3 align-items-end">
+
+                <div class="col-lg-6 col-md-6">
+                    <label class="form-label">Search Fingerprint</label>
+
+                    <input type="text"
+                           name="search"
+                           class="form-control"
+                           placeholder="Search student, student ID, template ID..."
+                           value="{{ request('search') }}">
+                </div>
+
+                <div class="col-lg-3 col-md-3">
+                    <label class="form-label">Template Status</label>
+
+                    <select name="status" class="form-select">
+                        <option value="">All statuses</option>
+
+                        <option value="active"
+                            @selected(request('status') === 'active')>
+                            Active
+                        </option>
+
+                        <option value="inactive"
+                            @selected(request('status') === 'inactive')>
+                            Inactive
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-lg-3 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-filter flex-fill">
+                        <i class="bi bi-search me-1"></i>
+                        Search
+                    </button>
+
+                    <a href="{{ route('fingerprints.index') }}"
+                       class="btn btn-outline-secondary btn-reset">
+                        Reset
+                    </a>
+                </div>
+
+            </form>
+        </div>
+
+        {{-- TABLE --}}
+        <div class="table-responsive">
+            <table class="table management-table align-middle">
+
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Student ID</th>
+                        <th>Device ID</th>
+                        <th>Template Slot</th>
+                        <th>Registered Date</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @forelse($templates as $template)
+
                         <tr>
-                            <th>Student</th>
-                            <th>Student ID</th>
-                            <th>Device ID</th>
-                            <th>Sensor Slot</th>
-                            <th>Registered</th>
-                            <th>Status</th>
-                            <th class="text-end">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($templates as $template)
-                            <tr>
-                                <td>
-                                    <strong>
-                                        {{ $template->student?->full_name ?? 'Unknown student' }}
-                                    </strong>
-                                </td>
-                                <td>{{ $template->student?->student_id ?? '—' }}</td>
-                                <td>{{ $template->device_id }}</td>
-                                <td>{{ $template->template_id }}</td>
-                                <td>
-                                    {{ $template->registered_at?->format('M d, Y h:i A') ?? '—' }}
-                                </td>
-                                <td>
-                                    @if($template->status === 'active')
-                                        <span class="badge bg-success">Active</span>
-                                    @else
-                                        <span class="badge bg-secondary">Inactive</span>
-                                    @endif
-                                </td>
-                                <td class="text-end">
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="management-avatar-placeholder">
+                                        <i class="bi bi-fingerprint"></i>
+                                    </div>
+
+                                    <div>
+                                        <div class="fw-semibold">
+                                            {{ $template->student?->full_name ?? 'Student unavailable' }}
+                                        </div>
+
+                                        <div class="text-muted" style="font-size:12px;">
+                                            Fingerprint enrollment
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td>
+                                {{ $template->student?->student_id ?? '—' }}
+                            </td>
+
+                            <td>
+                                <span class="badge bg-light text-dark border">
+                                    {{ $template->device_id ?: 'Not assigned' }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="template-slot">
+                                    <i class="bi bi-fingerprint"></i>
+                                    Slot {{ $template->template_id }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <div>
+                                    {{ $template->registered_at?->format('M d, Y') ?? '—' }}
+                                </div>
+
+                                <div class="text-muted" style="font-size:12px;">
+                                    {{ $template->registered_at?->format('h:i A') ?? '' }}
+                                </div>
+                            </td>
+
+                            <td>
+                                @if($template->status === 'active')
+                                    <span class="management-status bg-success bg-opacity-10 text-success">
+                                        <i class="bi bi-check-circle-fill"></i>
+                                        Active
+                                    </span>
+                                @else
+                                    <span class="management-status bg-secondary bg-opacity-10 text-secondary">
+                                        <i class="bi bi-x-circle-fill"></i>
+                                        Inactive
+                                    </span>
+                                @endif
+                            </td>
+
+                            <td class="text-end">
+                                <div class="management-actions">
+
                                     <a href="{{ route('fingerprints.edit', $template) }}"
-                                       class="btn btn-sm btn-outline-primary">
+                                       class="btn btn-outline-primary"
+                                       title="Edit">
                                         <i class="bi bi-pencil"></i>
                                     </a>
 
@@ -67,28 +479,50 @@
                                               method="POST"
                                               class="d-inline"
                                               onsubmit="return confirm('Deactivate this fingerprint mapping?')">
+
                                             @csrf
                                             @method('DELETE')
-                                            <button class="btn btn-sm btn-outline-danger">
-                                                <i class="bi bi-person-x"></i>
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger"
+                                                    title="Deactivate">
+                                                <i class="bi bi-x-circle"></i>
                                             </button>
+
                                         </form>
                                     @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="7" class="text-center text-muted py-5">
-                                    No fingerprint templates have been registered.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
 
-            {{ $templates->links() }}
+                                </div>
+                            </td>
+                        </tr>
+
+                    @empty
+                        <tr>
+                            <td colspan="7" class="management-empty">
+                                <i class="bi bi-fingerprint d-block mb-3"></i>
+
+                                <div class="management-empty-title">
+                                    No Fingerprint Templates Found
+                                </div>
+
+                                <p class="management-empty-text">
+                                    No fingerprint templates match your search criteria.
+                                </p>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+
+            </table>
         </div>
+
+        {{-- PAGINATION --}}
+        @if($templates->hasPages())
+            <div class="management-pagination">
+                {{ $templates->withQueryString()->links() }}
+            </div>
+        @endif
+
     </div>
 </div>
 @endsection

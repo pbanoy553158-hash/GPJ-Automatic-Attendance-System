@@ -1,170 +1,1018 @@
+
 @extends('layouts.app')
 
 @section('title', isset($isEdit) && $isEdit ? 'Edit Guardian' : 'Add Guardian')
 @section('page-heading', isset($isEdit) && $isEdit ? 'Edit Guardian' : 'Add Guardian')
 
 @section('content')
-<div class="container-fluid px-0">
-    <div class="mb-4">
-        <a href="{{ route('guardians.index') }}" class="text-decoration-none">
-            <i class="bi bi-arrow-left"></i> Back to Guardians
-        </a>
-        <h4 class="fw-bold mt-3">
-            {{ isset($isEdit) && $isEdit ? 'Edit Guardian Information' : 'Register Guardian' }}
-        </h4>
+
+@php
+    $editing = isset($isEdit) && $isEdit;
+
+    $relationships = [
+        'Mother', 'Father', 'Grandmother', 'Grandfather',
+        'Aunt', 'Uncle', 'Sibling', 'Legal Guardian', 'Other'
+    ];
+
+    $normalizePhone = function ($phone) {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+
+        if (str_starts_with($digits, '63')) {
+            $digits = substr($digits, 2);
+        } elseif (str_starts_with($digits, '0')) {
+            $digits = substr($digits, 1);
+        }
+
+        return substr($digits, 0, 10);
+    };
+
+    $selectedStudents = old(
+        'student_ids',
+        $guardian->exists
+            ? $guardian->students->pluck('id')->all()
+            : []
+    );
+
+    $selectedStudents = array_map('strval', $selectedStudents);
+
+    $relationshipValue = old(
+        'relationship',
+        $guardian->exists
+            ? optional($guardian->students->first())->pivot->relationship
+            : ''
+    );
+@endphp
+
+<style>
+    .guardian-page {
+        max-width: 1200px;
+        margin: 0 auto;
+        color: var(--bs-body-color);
+    }
+
+    /* PAGE HERO */
+    .guardian-hero {
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        border-radius: 20px;
+        background: linear-gradient(120deg, #172033, #263b59);
+        color: #fff;
+        margin-bottom: 25px;
+    }
+
+    .guardian-hero::after {
+        content: "";
+        position: absolute;
+        width: 230px;
+        height: 230px;
+        border: 35px solid rgba(255,255,255,.055);
+        border-radius: 50%;
+        right: -55px;
+        top: -100px;
+        pointer-events: none;
+    }
+
+    .guardian-hero-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255,255,255,.13);
+        font-size: 27px;
+        flex-shrink: 0;
+    }
+
+    .guardian-hero-description {
+        font-size: 13px;
+        color: rgba(255,255,255,.65);
+        margin: 0;
+    }
+
+    /* BREADCRUMB */
+    .guardian-breadcrumb {
+        font-size: 12px;
+        color: var(--bs-secondary-color);
+    }
+
+    /* FORM CARDS */
+    .guardian-card {
+        background: var(--bs-body-bg);
+        border: 1px solid #ececec;
+        border-radius: 16px;
+        margin-bottom: 22px;
+        overflow: hidden;
+        box-shadow: 0 3px 14px rgba(0,0,0,.035);
+    }
+
+    .guardian-card-header {
+        padding: 20px 22px;
+        border-bottom: 1px solid #eeeeee;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+    }
+
+    .guardian-section-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 19px;
+        flex-shrink: 0;
+    }
+
+    .guardian-section-icon.orange {
+        background: rgba(232,121,36,.10);
+        color: #e87924;
+    }
+
+    .guardian-section-icon.green {
+        background: rgba(25,135,84,.10);
+        color: #198754;
+    }
+
+    .guardian-section-icon.gray {
+        background: rgba(108,117,125,.10);
+        color: #6c757d;
+    }
+
+    .guardian-card-title {
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+
+    .guardian-card-subtitle {
+        font-size: 13px;
+        color: #888;
+        margin: 0;
+    }
+
+    .guardian-card-body {
+        padding: 24px;
+    }
+
+    /* FORM CONTROLS */
+    .guardian-page .form-label {
+        font-size: 13px;
+        font-weight: 650;
+        margin-bottom: 7px;
+        color: #555;
+    }
+
+    .guardian-page .form-control,
+    .guardian-page .form-select {
+        height: 42px;
+        min-height: 42px;
+        border-radius: 9px;
+        font-size: 13px;
+        border-color: #dedede;
+        box-shadow: none;
+    }
+
+    .guardian-page .input-group-text {
+        min-height: 42px;
+        border-radius: 9px 0 0 9px;
+        background: #fafafa;
+        font-size: 13px;
+        border-color: #dedede;
+    }
+
+    .guardian-page .input-group > .form-control {
+        border-radius: 0 9px 9px 0;
+    }
+
+    .guardian-page .form-control:focus,
+    .guardian-page .form-select:focus {
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232,121,36,.10);
+    }
+
+    .guardian-page .form-control::placeholder {
+        color: #a0a0a0;
+        font-size: 13px;
+    }
+
+    .guardian-hint {
+        color: #888;
+        font-size: 13px;
+        margin-top: 6px;
+        line-height: 1.5;
+    }
+
+    /* NOTIFICATION OPTIONS */
+    .guardian-option {
+        height: 100%;
+        border: 1px solid #dedede;
+        border-radius: 12px;
+        padding: 15px;
+        transition: .2s ease;
+        background: var(--bs-body-bg);
+    }
+
+    .guardian-option:hover {
+        border-color: #e9a16d;
+        background: #fffaf5;
+    }
+
+    .guardian-option:has(input:checked) {
+        border-color: #e87924;
+        background: rgba(232,121,36,.06);
+    }
+
+    .guardian-option .form-check-input {
+        width: 17px;
+        height: 17px;
+        margin-top: 2px;
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+
+    .guardian-option .form-check-input:checked {
+        background-color: #e87924;
+        border-color: #e87924;
+    }
+
+    /* STUDENT SELECTION */
+    .student-choice {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        cursor: pointer;
+    }
+
+    .student-avatar {
+        width: 39px;
+        height: 39px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 11px;
+        background: rgba(232,121,36,.10);
+        color: #e87924;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .student-selection-summary {
+        background: #fafafa;
+        border: 1px solid #eeeeee;
+        border-radius: 12px;
+        padding: 13px 16px;
+    }
+
+    .guardian-page .form-check-input:focus {
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232,121,36,.10);
+    }
+
+    /* VALIDATION */
+    .guardian-page .alert {
+        font-size: 13px;
+    }
+
+    .guardian-page .alert ul {
+        line-height: 1.7;
+    }
+
+    /* FORM ACTIONS */
+    .guardian-form-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+        padding: 18px 22px;
+        border-top: 1px solid #eeeeee;
+        background: #fff;
+    }
+
+    .guardian-form-actions .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 42px;
+        padding: 0 20px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all .2s ease;
+    }
+
+    .guardian-page .btn-cancel {
+        color: #555;
+        background: #fff;
+        border: 1px solid #dedede;
+    }
+
+    .guardian-page .btn-cancel:hover {
+        background: #f7f7f7;
+        color: #333;
+        border-color: #ccc;
+    }
+
+    .guardian-page .btn-submit {
+        color: #fff;
+        background: #e87924;
+        border: 1px solid #e87924;
+    }
+
+    .guardian-page .btn-submit:hover {
+        color: #fff;
+        background: #d96b18;
+        border-color: #d96b18;
+    }
+
+    @media (max-width: 767px) {
+        .guardian-hero {
+            padding: 21px;
+        }
+
+        .guardian-card-body {
+            padding: 18px;
+        }
+
+        .guardian-card-header {
+            padding: 16px 18px;
+        }
+
+        .guardian-form-actions {
+            padding: 16px 18px;
+        }
+
+        .guardian-form-actions .btn {
+            flex: 1;
+            padding: 10px 12px;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .guardian-form-actions {
+            flex-direction: column-reverse;
+            align-items: stretch;
+        }
+
+        .guardian-form-actions .btn {
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="guardian-page">
+
+    {{-- PAGE HEADER --}}
+    <div class="guardian-hero">
+        <div class="d-flex align-items-center gap-3 position-relative" style="z-index:1;">
+
+            <div class="guardian-hero-icon">
+                <i class="bi bi-person-heart"></i>
+            </div>
+
+            <div>
+                <h3 class="fw-bold mb-1">
+                    {{ $editing ? 'Edit Guardian' : 'Register Guardian' }}
+                </h3>
+
+                <p class="guardian-hero-description">
+                    {{ $editing
+                        ? 'Update guardian information and student connections.'
+                        : 'Add a parent or guardian to receive student attendance updates.' }}
+                </p>
+            </div>
+
+        </div>
     </div>
 
+    {{-- BREADCRUMB --}}
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+
+        <div class="guardian-breadcrumb">
+            <a href="{{ route('guardians.index') }}" class="text-decoration-none">
+                Guardians
+            </a>
+
+            <i class="bi bi-chevron-right mx-2"></i>
+
+            <span class="fw-semibold text-body">
+                {{ $editing ? 'Edit' : 'New Registration' }}
+            </span>
+        </div>
+
+        <span class="badge rounded-pill bg-light text-dark border px-3 py-2"
+              style="font-size:12px;">
+            <i class="bi bi-shield-check me-1"></i>
+            Guardian Records
+        </span>
+
+    </div>
+
+    {{-- VALIDATION ERRORS --}}
     @if($errors->any())
-        <div class="alert alert-danger">
-            <ul class="mb-0">
+        <div class="alert alert-danger border-0 rounded-3 shadow-sm mb-4">
+
+            <div class="fw-bold mb-2">
+                <i class="bi bi-exclamation-circle me-2"></i>
+                Please review the following errors.
+            </div>
+
+            <ul class="mb-0 ps-4">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
+
         </div>
     @endif
 
-    <form method="POST"
-          action="{{ isset($isEdit) && $isEdit ? route('guardians.update', $guardian) : route('guardians.store') }}">
+    <form
+        method="POST"
+        action="{{ $editing
+            ? route('guardians.update', $guardian)
+            : route('guardians.store') }}"
+    >
+
         @csrf
-        @if(isset($isEdit) && $isEdit)
+
+        @if($editing)
             @method('PUT')
         @endif
 
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white fw-semibold">Guardian Information</div>
-            <div class="card-body">
+        {{-- SECTION 1: GUARDIAN INFORMATION --}}
+        <div class="guardian-card">
+
+            <div class="guardian-card-header">
+
+                <div class="guardian-section-icon orange">
+                    <i class="bi bi-person-vcard"></i>
+                </div>
+
+                <div>
+                    <h6 class="guardian-card-title">
+                        Guardian Information
+                    </h6>
+
+                    <p class="guardian-card-subtitle">
+                        Enter the guardian's personal and contact details
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="guardian-card-body">
+
+                <div class="row g-4">
+
+                    {{-- FULL NAME --}}
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Full Name <span class="text-danger">*</span>
+                        </label>
+
+                        <input
+                            type="text"
+                            name="full_name"
+                            class="form-control"
+                            placeholder="Enter complete name"
+                            value="{{ old('full_name', $guardian->full_name) }}"
+                            maxlength="255"
+                            required
+                        >
+                    </div>
+
+                    {{-- EMAIL --}}
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Email Address
+                        </label>
+
+                        <input
+                            type="email"
+                            name="email"
+                            class="form-control"
+                            placeholder="example@email.com"
+                            value="{{ old('email', $guardian->email) }}"
+                            maxlength="255"
+                        >
+                    </div>
+
+                    {{-- PRIMARY CONTACT --}}
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Primary Contact Number <span class="text-danger">*</span>
+                        </label>
+
+                        <div class="input-group">
+
+                            <span class="input-group-text fw-bold">
+                                +63
+                            </span>
+
+                            <input
+                                type="tel"
+                                name="contact_number"
+                                id="primaryContact"
+                                class="form-control"
+                                placeholder="9XXXXXXXXX"
+                                value="{{ $normalizePhone(old('contact_number', $guardian->contact_number)) }}"
+                                inputmode="numeric"
+                                pattern="9[0-9]{9}"
+                                minlength="10"
+                                maxlength="10"
+                                title="Enter a valid Philippine mobile number beginning with 9, followed by 9 digits."
+                                required
+                            >
+
+                        </div>
+
+                        <div class="guardian-hint">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Used for attendance SMS notifications.
+                        </div>
+                    </div>
+
+                    {{-- SECONDARY CONTACT --}}
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Secondary Contact Number
+                        </label>
+
+                        <div class="input-group">
+
+                            <span class="input-group-text fw-bold">
+                                +63
+                            </span>
+
+                            <input
+                                type="tel"
+                                name="secondary_contact_number"
+                                id="secondaryContact"
+                                class="form-control"
+                                placeholder="9XXXXXXXXX"
+                                value="{{ $normalizePhone(old('secondary_contact_number', $guardian->secondary_contact_number)) }}"
+                                inputmode="numeric"
+                                pattern="9[0-9]{9}"
+                                minlength="10"
+                                maxlength="10"
+                            >
+
+                        </div>
+
+                        <div class="guardian-hint">
+                            Optional alternative contact number.
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+        {{-- SECTION 2: NOTIFICATION SETTINGS --}}
+        <div class="guardian-card">
+
+            <div class="guardian-card-header">
+
+                <div class="guardian-section-icon green">
+                    <i class="bi bi-bell"></i>
+                </div>
+
+                <div>
+                    <h6 class="guardian-card-title">
+                        Notification Preferences
+                    </h6>
+
+                    <p class="guardian-card-subtitle">
+                        Manage SMS permission and guardian account status
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="guardian-card-body">
+
                 <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">Full Name *</label>
-                        <input name="full_name" class="form-control" required
-                               value="{{ old('full_name', $guardian->full_name) }}">
+
+                    {{-- SMS CONSENT --}}
+                    <div class="col-md-4">
+                        <label class="guardian-option d-flex gap-3">
+
+                            <input
+                                type="checkbox"
+                                name="sms_consent"
+                                value="1"
+                                class="form-check-input mt-1"
+                                @checked((bool) old('sms_consent', $guardian->sms_consent))
+                            >
+
+                            <span>
+                                <strong class="d-block mb-1">
+                                    SMS Consent
+                                </strong>
+
+                                <span class="small text-muted">
+                                    Guardian agrees to receive attendance notifications.
+                                </span>
+                            </span>
+
+                        </label>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Primary Contact Number *</label>
-                        <input name="contact_number" class="form-control" required
-                               value="{{ old('contact_number', $guardian->contact_number) }}">
+
+                    {{-- PHONE VERIFIED --}}
+                    <div class="col-md-4">
+                        <label class="guardian-option d-flex gap-3">
+
+                            <input
+                                type="checkbox"
+                                name="phone_verified"
+                                value="1"
+                                class="form-check-input mt-1"
+                                @checked((bool) old('phone_verified', $guardian->phone_verified))
+                            >
+
+                            <span>
+                                <strong class="d-block mb-1">
+                                    Phone Verified
+                                </strong>
+
+                                <span class="small text-muted">
+                                    The contact number has actually been verified.
+                                </span>
+                            </span>
+
+                        </label>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Secondary Contact Number</label>
-                        <input name="secondary_contact_number" class="form-control"
-                               value="{{ old('secondary_contact_number', $guardian->secondary_contact_number) }}">
+
+                    {{-- ACTIVE ACCOUNT --}}
+                    <div class="col-md-4">
+                        <label class="guardian-option d-flex gap-3">
+
+                            <input
+                                type="checkbox"
+                                name="is_active"
+                                value="1"
+                                class="form-check-input mt-1"
+                                @checked((bool) old(
+                                    'is_active',
+                                    $guardian->exists ? $guardian->is_active : true
+                                ))
+                            >
+
+                            <span>
+                                <strong class="d-block mb-1">
+                                    Active Account
+                                </strong>
+
+                                <span class="small text-muted">
+                                    Enable this guardian record.
+                                </span>
+                            </span>
+
+                        </label>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Email Address</label>
-                        <input type="email" name="email" class="form-control"
-                               value="{{ old('email', $guardian->email) }}">
-                    </div>
+
                 </div>
+
+                <div class="alert alert-info border-0 rounded-3 mt-4 mb-0">
+                    <i class="bi bi-info-circle-fill me-2"></i>
+                    SMS should only be sent to active guardians who have consented
+                    to receive notifications.
+                </div>
+
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white fw-semibold">Notification Preferences</div>
-            <div class="card-body">
-                <div class="form-check mb-3">
-                    <input type="checkbox" name="sms_consent" value="1"
-                           class="form-check-input" id="smsConsent"
-                           @checked(old('sms_consent', $guardian->sms_consent))>
-                    <label for="smsConsent" class="form-check-label">
-                        Guardian has consented to receive SMS notifications.
-                    </label>
+        {{-- SECTION 3: STUDENT ASSIGNMENT --}}
+        <div class="guardian-card">
+
+            <div class="guardian-card-header">
+
+                <div class="guardian-section-icon orange">
+                    <i class="bi bi-people"></i>
                 </div>
 
-                <div class="form-check mb-3">
-                    <input type="checkbox" name="phone_verified" value="1"
-                           class="form-check-input" id="phoneVerified"
-                           @checked(old('phone_verified', $guardian->phone_verified))>
-                    <label for="phoneVerified" class="form-check-label">
-                        Phone number has been verified.
-                    </label>
+                <div>
+                    <h6 class="guardian-card-title">
+                        Student Assignment
+                    </h6>
+
+                    <p class="guardian-card-subtitle">
+                        Select all students connected to this guardian
+                    </p>
                 </div>
 
-                <div class="form-check">
-                    <input type="checkbox" name="is_active" value="1"
-                           class="form-check-input" id="guardianActive"
-                           @checked(old('is_active', $guardian->exists ? $guardian->is_active : true))>
-                    <label for="guardianActive" class="form-check-label">
-                        Guardian account is active.
-                    </label>
-                </div>
             </div>
-        </div>
 
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white fw-semibold">Link to Students</div>
-            <div class="card-body">
-                <p class="text-muted small">
-                    Select the students associated with this guardian. You can assign one primary student relationship here.
-                </p>
+            <div class="guardian-card-body">
 
-                <div class="row g-2">
-                    @foreach($students as $student)
-                        <div class="col-md-6">
-                            <div class="form-check border rounded p-3 ps-5">
-                                <input class="form-check-input" type="checkbox"
-                                       name="student_ids[]" value="{{ $student->id }}"
-                                       id="student{{ $student->id }}"
-                                       @checked(
-                                           in_array(
-                                               $student->id,
-                                               old('student_ids', $guardian->exists
-                                                   ? $guardian->students->pluck('id')->all()
-                                                   : [])
-                                           )
-                                       )>
-                                <label class="form-check-label" for="student{{ $student->id }}">
-                                    <strong>{{ $student->full_name }}</strong>
-                                    <span class="d-block small text-muted">
-                                        {{ $student->student_id }} · {{ $student->course ?? 'No course' }}
-                                    </span>
-                                </label>
+                @if($students->isNotEmpty())
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+
+                        <div>
+                            <div class="fw-semibold" style="font-size:13px;">
+                                Available Students
+                            </div>
+
+                            <div class="guardian-hint mt-1">
+                                You can select multiple students. All selected students
+                                will be linked equally to this guardian.
                             </div>
                         </div>
-                    @endforeach
-                </div>
 
-                @if($students->isEmpty())
-                    <p class="text-muted mb-0">No active students are available to link.</p>
+                        <span class="badge rounded-pill px-3 py-2"
+                              style="background:rgba(232,121,36,.10);color:#e87924;font-size:12px;">
+                            <i class="bi bi-check2-circle me-1"></i>
+                            <span id="selectedCount">{{ count($selectedStudents) }}</span>
+                            Selected
+                        </span>
+
+                    </div>
+
+                    {{-- SEARCH --}}
+                    <div class="input-group mb-3">
+
+                        <span class="input-group-text">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+
+                        <input
+                            type="text"
+                            id="studentSearch"
+                            class="form-control"
+                            placeholder="Search student name, ID, or course..."
+                        >
+
+                    </div>
+
+                    {{-- STUDENT CARDS --}}
+                    <div class="row g-3" id="studentList">
+
+                        @foreach($students as $student)
+
+                            <div
+                                class="col-md-6 student-item"
+                                data-search="{{ strtolower($student->full_name . ' ' . $student->student_id . ' ' . ($student->course ?? '')) }}"
+                            >
+
+                                <label
+                                    class="guardian-option student-option w-100"
+                                    for="student{{ $student->id }}"
+                                >
+
+                                    <div class="student-choice">
+
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input student-checkbox"
+                                            name="student_ids[]"
+                                            value="{{ $student->id }}"
+                                            id="student{{ $student->id }}"
+                                            @checked(in_array(
+                                                (string) $student->id,
+                                                $selectedStudents,
+                                                true
+                                            ))
+                                        >
+
+                                        <div class="student-avatar">
+                                            <i class="bi bi-person"></i>
+                                        </div>
+
+                                        <div class="flex-grow-1">
+
+                                            <strong class="d-block" style="font-size:13px;">
+                                                {{ $student->full_name }}
+                                            </strong>
+
+                                            <span class="small text-muted d-block mt-1">
+                                                ID: {{ $student->student_id }}
+                                            </span>
+
+                                            <span class="small text-muted d-block">
+                                                {{ $student->course ?? 'No course assigned' }}
+                                            </span>
+
+                                            @if($student->year_level || $student->section)
+                                                <span class="small text-muted d-block">
+                                                    {{ $student->year_level }}
+
+                                                    @if($student->section)
+                                                        · Section {{ $student->section }}
+                                                    @endif
+                                                </span>
+                                            @endif
+
+                                        </div>
+
+                                    </div>
+
+                                </label>
+
+                            </div>
+
+                        @endforeach
+
+                    </div>
+
+                    <div id="noResults" class="alert alert-light border mt-3 d-none">
+                        <i class="bi bi-search me-2"></i>
+                        No matching students found.
+                    </div>
+
+                    {{-- SELECTION SUMMARY --}}
+                    <div class="student-selection-summary mt-4">
+
+                        <div class="d-flex align-items-center gap-2">
+
+                            <i class="bi bi-people-fill fs-5"
+                               style="color:#e87924;"></i>
+
+                            <div>
+                                <strong class="d-block" style="font-size:13px;">
+                                    Student Selection
+                                </strong>
+
+                                <span class="small text-muted">
+                                    <span id="selectionSummary">{{ count($selectedStudents) }}</span>
+                                    student(s) linked to this guardian.
+                                </span>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                @else
+
+                    <div class="text-center py-5">
+
+                        <div class="guardian-section-icon orange mx-auto mb-3"
+                             style="width:60px;height:60px;font-size:25px;">
+                            <i class="bi bi-person-exclamation"></i>
+                        </div>
+
+                        <h6 class="fw-bold">No Students Available</h6>
+
+                        <p class="text-muted mb-0" style="font-size:13px;">
+                            Register active students before linking them to a guardian.
+                        </p>
+
+                    </div>
+
                 @endif
 
-                <div class="row g-3 mt-2">
-                    <div class="col-md-6">
-                        <label class="form-label">Relationship to Selected Students</label>
-                        <input name="relationship" class="form-control"
-                               placeholder="e.g. Mother, Father, Guardian"
-                               value="{{ old('relationship') }}">
-                    </div>
+                <hr class="my-4">
+
+                {{-- RELATIONSHIP --}}
+                <div class="row g-4">
 
                     <div class="col-md-6">
-                        <label class="form-label">Primary Student</label>
-                        <select name="primary_student_id" class="form-select">
-                            <option value="">No primary designation</option>
-                            @foreach($students as $student)
-                                <option value="{{ $student->id }}"
-                                    @selected((string) old('primary_student_id',
-                                        $guardian->exists
-                                            ? optional($guardian->students->firstWhere('pivot.is_primary', true))->id
-                                            : ''
-                                    ) === (string) $student->id)>
-                                    {{ $student->full_name }} ({{ $student->student_id }})
+
+                        <label class="form-label">
+                            Relationship to Student
+                        </label>
+
+                        <select name="relationship" class="form-select">
+
+                            <option value="">
+                                Select relationship
+                            </option>
+
+                            @foreach($relationships as $relationship)
+                                <option
+                                    value="{{ $relationship }}"
+                                    @selected($relationshipValue === $relationship)
+                                >
+                                    {{ $relationship }}
                                 </option>
                             @endforeach
+
                         </select>
-                        <small class="text-muted">
-                            The primary designation applies only if that student is selected above.
-                        </small>
+
+                        <div class="guardian-hint">
+                            This relationship will apply to all students selected above.
+                        </div>
+
                     </div>
+
                 </div>
+
             </div>
+
+            {{-- FORM ACTIONS INSIDE THE CARD --}}
+            <div class="guardian-form-actions">
+
+                <a
+                    href="{{ route('guardians.index') }}"
+                    class="btn btn-cancel"
+                >
+                    <i class="bi bi-x-circle"></i>
+                    Cancel
+                </a>
+
+                <button type="submit" class="btn btn-submit">
+
+                    <i class="bi bi-check-circle"></i>
+
+                    {{ $editing ? 'Save Changes' : 'Register Guardian' }}
+
+                </button>
+
+            </div>
+
         </div>
 
-        <div class="d-flex justify-content-end gap-2">
-            <a href="{{ route('guardians.index') }}" class="btn btn-light">Cancel</a>
-            <button class="btn btn-primary">
-                {{ isset($isEdit) && $isEdit ? 'Save Changes' : 'Register Guardian' }}
-            </button>
-        </div>
     </form>
+
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    // Philippine mobile number inputs.
+    ['primaryContact', 'secondaryContact'].forEach(function (id) {
+
+        const input = document.getElementById(id);
+
+        if (input) {
+            input.addEventListener('input', function () {
+                this.value = this.value.replace(/\D/g, '').slice(0, 10);
+            });
+        }
+
+    });
+
+    // Student search.
+    const searchInput = document.getElementById('studentSearch');
+    const studentItems = document.querySelectorAll('.student-item');
+    const noResults = document.getElementById('noResults');
+
+    if (searchInput) {
+
+        searchInput.addEventListener('input', function () {
+
+            const query = this.value.toLowerCase().trim();
+            let visible = 0;
+
+            studentItems.forEach(function (item) {
+
+                const matches = (item.dataset.search || '').includes(query);
+
+                item.classList.toggle('d-none', !matches);
+
+                if (matches) {
+                    visible++;
+                }
+
+            });
+
+            if (noResults) {
+                noResults.classList.toggle('d-none', visible > 0);
+            }
+
+        });
+
+    }
+
+    // Student selection counter.
+    const checkboxes = document.querySelectorAll('.student-checkbox');
+    const selectedCount = document.getElementById('selectedCount');
+    const selectionSummary = document.getElementById('selectionSummary');
+
+    function updateSelection() {
+
+        const selected = Array.from(checkboxes)
+            .filter(function (checkbox) {
+                return checkbox.checked;
+            });
+
+        const total = selected.length;
+
+        if (selectedCount) {
+            selectedCount.textContent = total;
+        }
+
+        if (selectionSummary) {
+            selectionSummary.textContent = total;
+        }
+
+    }
+
+    checkboxes.forEach(function (checkbox) {
+        checkbox.addEventListener('change', updateSelection);
+    });
+
+    updateSelection();
+
+});
+</script>
+@endpush
+
 @endsection
