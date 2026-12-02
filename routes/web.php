@@ -10,6 +10,7 @@ use App\Http\Controllers\FingerprintController;
 use App\Http\Controllers\AttendanceMonitoringController;
 use App\Http\Controllers\ClassroomAutomationController;
 use App\Http\Controllers\ModulePlaceholderController;
+use App\Http\Controllers\ScheduleController;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Support\Facades\Route;
 
@@ -31,15 +32,10 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function () {
 
-    Route::get('/login', [
-        LoginController::class,
-        'showLoginForm',
-    ])->name('login');
+    Route::get('/login', [LoginController::class, 'showLoginForm'])
+        ->name('login');
 
-    Route::post('/login', [
-        LoginController::class,
-        'login',
-    ])
+    Route::post('/login', [LoginController::class, 'login'])
         ->middleware('throttle:5,1')
         ->name('login.submit');
 
@@ -56,87 +52,35 @@ Route::middleware([
     EnsureUserHasRole::class . ':admin,staff',
 ])->group(function () {
 
-    /*
-    |--------------------------------------------------------------------------
-    | Dashboard
-    |--------------------------------------------------------------------------
-    */
+    // Dashboard
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard');
 
-    Route::get('/dashboard', [
-        DashboardController::class,
-        'index',
-    ])->name('dashboard');
-
-    /*
-    |--------------------------------------------------------------------------
-    | Student Management
-    |--------------------------------------------------------------------------
-    */
-
+    // Student Management
     Route::resource('students', StudentController::class);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Guardian Management
-    |--------------------------------------------------------------------------
-    */
-
+    // Guardian Management
     Route::resource('guardians', GuardianController::class);
 
-    /*
-    |--------------------------------------------------------------------------
-    | RFID Management
-    |--------------------------------------------------------------------------
-    */
-
+    // RFID Management
     Route::resource('rfid', RfidCardController::class)
-        ->parameters([
-            'rfid' => 'rfid',
-        ]);
+        ->parameters(['rfid' => 'rfid']);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Fingerprint Management
-    |--------------------------------------------------------------------------
-    */
-
+    // Fingerprint Management
     Route::resource('fingerprints', FingerprintController::class)
-        ->except([
-            'show',
-        ]);
-
-    /*
-    |--------------------------------------------------------------------------
-    | Save USB Fingerprint Enrollment
-    |--------------------------------------------------------------------------
-    |
-    | Called after the USB enrollment process reports success.
-    | RFID is NOT required for fingerprint registration.
-    |
-    */
+        ->except(['show']);
 
     Route::post('/fingerprints/register-from-device', [
         FingerprintController::class,
         'registerFromDevice',
     ])->name('fingerprints.register-from-device');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Activate Fingerprint
-    |--------------------------------------------------------------------------
-    */
-
     Route::patch('/fingerprints/{fingerprint}/activate', [
         FingerprintController::class,
         'activate',
     ])->name('fingerprints.activate');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Phase 5 - Attendance Monitoring
-    |--------------------------------------------------------------------------
-    */
-
+    // Attendance Monitoring
     Route::get('/modules/monitoring', [
         AttendanceMonitoringController::class,
         'index',
@@ -147,16 +91,7 @@ Route::middleware([
         'feed',
     ])->name('monitoring.feed');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Classroom Automation
-    |--------------------------------------------------------------------------
-    |
-    | Displays classroom occupancy and the calculated fan/light power state.
-    | The classroom uses one shared automation state.
-    |
-    */
-
+    // Classroom Automation
     Route::get('/modules/classroom-automation', [
         ClassroomAutomationController::class,
         'index',
@@ -164,27 +99,55 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
-    | Placeholder Modules
+    | Schedule Management - ADMIN ONLY
     |--------------------------------------------------------------------------
-    |
-    | Keep this route after specific module routes.
-    |
     */
 
+    Route::middleware([
+        EnsureUserHasRole::class . ':admin',
+    ])->prefix('schedules')->name('schedules.')->group(function () {
+
+        Route::get('/', [ScheduleController::class, 'index'])
+            ->name('index');
+
+        Route::get('/create', [ScheduleController::class, 'create'])
+            ->name('create');
+
+        Route::post('/', [ScheduleController::class, 'store'])
+            ->name('store');
+
+        Route::get('/{schedule}/edit', [ScheduleController::class, 'edit'])
+            ->name('edit');
+
+        Route::put('/{schedule}', [ScheduleController::class, 'update'])
+            ->name('update');
+
+        Route::patch('/{schedule}/activate', [
+            ScheduleController::class,
+            'activate',
+        ])->name('activate');
+
+        Route::patch('/{schedule}/deactivate', [
+            ScheduleController::class,
+            'deactivate',
+        ])->name('deactivate');
+
+        Route::delete('/{schedule}', [
+            ScheduleController::class,
+            'destroy',
+        ])->name('destroy');
+
+    });
+
+    // Other Placeholder Modules
+    // Keep this after specific module routes.
     Route::get('/modules/{module}', [
         ModulePlaceholderController::class,
         'show',
     ])->name('modules.placeholder');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Logout
-    |--------------------------------------------------------------------------
-    */
-
-    Route::post('/logout', [
-        LoginController::class,
-        'logout',
-    ])->name('logout');
+    // Logout
+    Route::post('/logout', [LoginController::class, 'logout'])
+        ->name('logout');
 
 });

@@ -15,7 +15,6 @@
     ])
 
     <style>
-        /* SIDEBAR SECTION HEADINGS */
         .sidebar-section-label {
             display: block;
             padding: 0 18px;
@@ -31,7 +30,6 @@
             margin-top: 12px;
         }
 
-        /* SIDEBAR NAVIGATION */
         .sidebar-link {
             font-size: 13px;
             font-weight: 600;
@@ -41,7 +39,6 @@
             font-size: 17px;
         }
 
-        /* TOPBAR */
         .topbar {
             display: flex;
             align-items: center;
@@ -67,7 +64,6 @@
             margin-left: auto;
         }
 
-        /* DATE DESIGN */
         .topbar-date {
             display: flex;
             align-items: center;
@@ -102,7 +98,6 @@
             white-space: nowrap;
         }
 
-        /* PAGE CONTENT */
         .page-content {
             padding-top: 25px;
         }
@@ -112,7 +107,6 @@
             font-weight: 500;
         }
 
-        /* RESPONSIVE */
         @media (max-width: 767px) {
             .sidebar-section-label {
                 font-size: 10px;
@@ -159,288 +153,263 @@
 
 <body class="app-body">
 
-    <div class="app-shell">
+<div class="app-shell">
 
-        <!-- SIDEBAR -->
-        <aside class="sidebar" id="sidebar">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
 
-            <!-- SIDEBAR BRAND -->
-            <!-- KEEP FINGERPRINT SCAN ICON -->
-            <div class="sidebar-brand">
-
-                <div class="sidebar-brand-icon">
-                    <i class="bi bi-fingerprint"></i>
-                </div>
-
-                <div>
-                    <h5>Attendance</h5>
-                    <span>Monitoring System</span>
-                </div>
-
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-icon">
+                <i class="bi bi-fingerprint"></i>
             </div>
 
-            <div class="sidebar-divider"></div>
+            <div>
+                <h5>Attendance</h5>
+                <span>Monitoring System</span>
+            </div>
+        </div>
 
-            <!-- NAVIGATION -->
-            <nav class="sidebar-nav">
+        <div class="sidebar-divider"></div>
 
-                <!-- MAIN MENU -->
-                <div class="sidebar-section-label">
-                    MAIN MENU
-                </div>
+        <nav class="sidebar-nav">
 
-                <a href="{{ route('dashboard') }}"
-                   class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-                    <i class="bi bi-grid-1x2"></i>
-                    <span>Dashboard</span>
-                </a>
+            <!-- MAIN MENU -->
+            <div class="sidebar-section-label">MAIN MENU</div>
 
-                <a href="{{ route('students.index') }}"
-                   class="sidebar-link {{ request()->routeIs('students.*') ? 'active' : '' }}">
-                    <i class="bi bi-people"></i>
-                    <span>Student Management</span>
-                </a>
+            <a href="{{ route('dashboard') }}"
+               class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+            </a>
 
-                <a href="{{ route('guardians.index') }}"
-                   class="sidebar-link {{ request()->routeIs('guardians.*') ? 'active' : '' }}">
-                    <i class="bi bi-person-hearts"></i>
-                    <span>Guardian Management</span>
-                </a>
+            <a href="{{ route('students.index') }}"
+               class="sidebar-link {{ request()->routeIs('students.*') ? 'active' : '' }}">
+                <i class="bi bi-people"></i>
+                <span>Student Management</span>
+            </a>
 
-                <a href="{{ route('rfid.index') }}"
-                   class="sidebar-link {{ request()->routeIs('rfid.*') ? 'active' : '' }}">
-                    <i class="bi bi-credit-card"></i>
-                    <span>RFID Management</span>
-                </a>
+            <a href="{{ route('guardians.index') }}"
+               class="sidebar-link {{ request()->routeIs('guardians.*') ? 'active' : '' }}">
+                <i class="bi bi-person-hearts"></i>
+                <span>Guardian Management</span>
+            </a>
 
-                <a href="{{ route('fingerprints.index') }}"
-                   class="sidebar-link {{ request()->routeIs('fingerprints.*') ? 'active' : '' }}">
-                    <i class="bi bi-fingerprint"></i>
-                    <span>Fingerprint Registration</span>
-                </a>
+            <a href="{{ route('rfid.index') }}"
+               class="sidebar-link {{ request()->routeIs('rfid.*') ? 'active' : '' }}">
+                <i class="bi bi-credit-card"></i>
+                <span>RFID Management</span>
+            </a>
 
-                <!-- ATTENDANCE -->
-                <div class="sidebar-section-label">
-                    ATTENDANCE
-                </div>
+            <a href="{{ route('fingerprints.index') }}"
+               class="sidebar-link {{ request()->routeIs('fingerprints.*') ? 'active' : '' }}">
+                <i class="bi bi-fingerprint"></i>
+                <span>Fingerprint Registration</span>
+            </a>
 
-                <a href="{{ route('modules.placeholder', ['module' => 'monitoring']) }}"
-                   class="sidebar-link {{ request()->is('modules/monitoring') ? 'active' : '' }}">
-                    <i class="bi bi-display"></i>
-                    <span>Attendance Monitoring</span>
-                </a>
+            <!-- ATTENDANCE -->
+            <div class="sidebar-section-label">ATTENDANCE</div>
 
-                <a href="{{ route('modules.placeholder', ['module' => 'records']) }}"
-                   class="sidebar-link {{ request()->is('modules/records') ? 'active' : '' }}">
-                    <i class="bi bi-calendar2-check"></i>
-                    <span>Attendance Records</span>
-                </a>
+            <a href="{{ route('monitoring.index') }}"
+               class="sidebar-link {{ request()->routeIs('monitoring.*') ? 'active' : '' }}">
+                <i class="bi bi-display"></i>
+                <span>Attendance Monitoring</span>
+            </a>
 
-                <a href="{{ route('modules.placeholder', ['module' => 'schedules']) }}"
-                   class="sidebar-link {{ request()->is('modules/schedules') ? 'active' : '' }}">
+            <!-- SCHEDULE MANAGEMENT: ADMIN ONLY -->
+            @if(auth()->user()->isAdmin())
+
+                <a href="{{ route('schedules.index') }}"
+                   class="sidebar-link {{ request()->routeIs('schedules.*') ? 'active' : '' }}">
                     <i class="bi bi-calendar-week"></i>
                     <span>Schedule Management</span>
                 </a>
 
-                <!-- CLASSROOM AUTOMATION -->
-                <a href="{{ route('classroom-automation.index') }}"
-                   class="sidebar-link {{ request()->routeIs('classroom-automation.*') ? 'active' : '' }}">
-                    <i class="bi bi-lightning-charge"></i>
-                    <span>Classroom Automation</span>
+            @endif
+
+            <!-- CLASSROOM AUTOMATION -->
+            <a href="{{ route('classroom-automation.index') }}"
+               class="sidebar-link {{ request()->routeIs('classroom-automation.*') ? 'active' : '' }}">
+                <i class="bi bi-lightning-charge"></i>
+                <span>Classroom Automation</span>
+            </a>
+
+            <!-- SYSTEM -->
+            <div class="sidebar-section-label">SYSTEM</div>
+
+            <a href="{{ route('modules.placeholder', ['module' => 'reports']) }}"
+               class="sidebar-link {{ request()->is('modules/reports') ? 'active' : '' }}">
+                <i class="bi bi-bar-chart"></i>
+                <span>Reports and Analytics</span>
+            </a>
+
+            <a href="{{ route('modules.placeholder', ['module' => 'sms']) }}"
+               class="sidebar-link {{ request()->is('modules/sms') ? 'active' : '' }}">
+                <i class="bi bi-chat-dots"></i>
+                <span>SMS Notifications</span>
+            </a>
+
+            <a href="{{ route('modules.placeholder', ['module' => 'devices']) }}"
+               class="sidebar-link {{ request()->is('modules/devices') ? 'active' : '' }}">
+                <i class="bi bi-cpu"></i>
+                <span>Device Management</span>
+            </a>
+
+            <!-- ADMINISTRATION -->
+            @if(auth()->user()->isAdmin())
+
+                <div class="sidebar-section-label">ADMINISTRATION</div>
+
+                <a href="{{ route('modules.placeholder', ['module' => 'users']) }}"
+                   class="sidebar-link {{ request()->is('modules/users') ? 'active' : '' }}">
+                    <i class="bi bi-person-gear"></i>
+                    <span>User Management</span>
                 </a>
 
-                <!-- SYSTEM -->
-                <div class="sidebar-section-label">
-                    SYSTEM
+                <a href="{{ route('modules.placeholder', ['module' => 'settings']) }}"
+                   class="sidebar-link {{ request()->is('modules/settings') ? 'active' : '' }}">
+                    <i class="bi bi-gear"></i>
+                    <span>System Settings</span>
+                </a>
+
+                <a href="{{ route('modules.placeholder', ['module' => 'audit-logs']) }}"
+                   class="sidebar-link {{ request()->is('modules/audit-logs') ? 'active' : '' }}">
+                    <i class="bi bi-journal-text"></i>
+                    <span>Audit Logs</span>
+                </a>
+
+            @endif
+
+        </nav>
+
+        <!-- SIDEBAR BOTTOM -->
+        <div class="sidebar-bottom">
+
+            <div class="sidebar-user">
+
+                <div class="sidebar-user-avatar">
+                    {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                 </div>
 
-                <a href="{{ route('modules.placeholder', ['module' => 'reports']) }}"
-                   class="sidebar-link {{ request()->is('modules/reports') ? 'active' : '' }}">
-                    <i class="bi bi-bar-chart"></i>
-                    <span>Reports and Analytics</span>
-                </a>
-
-                <a href="{{ route('modules.placeholder', ['module' => 'sms']) }}"
-                   class="sidebar-link {{ request()->is('modules/sms') ? 'active' : '' }}">
-                    <i class="bi bi-chat-dots"></i>
-                    <span>SMS Notifications</span>
-                </a>
-
-                <a href="{{ route('modules.placeholder', ['module' => 'devices']) }}"
-                   class="sidebar-link {{ request()->is('modules/devices') ? 'active' : '' }}">
-                    <i class="bi bi-cpu"></i>
-                    <span>Device Management</span>
-                </a>
-
-                <!-- ADMINISTRATION -->
-                @if(auth()->user()->isAdmin())
-
-                    <div class="sidebar-section-label">
-                        ADMINISTRATION
-                    </div>
-
-                    <a href="{{ route('modules.placeholder', ['module' => 'users']) }}"
-                       class="sidebar-link {{ request()->is('modules/users') ? 'active' : '' }}">
-                        <i class="bi bi-person-gear"></i>
-                        <span>User Management</span>
-                    </a>
-
-                    <a href="{{ route('modules.placeholder', ['module' => 'settings']) }}"
-                       class="sidebar-link {{ request()->is('modules/settings') ? 'active' : '' }}">
-                        <i class="bi bi-gear"></i>
-                        <span>System Settings</span>
-                    </a>
-
-                    <a href="{{ route('modules.placeholder', ['module' => 'audit-logs']) }}"
-                       class="sidebar-link {{ request()->is('modules/audit-logs') ? 'active' : '' }}">
-                        <i class="bi bi-journal-text"></i>
-                        <span>Audit Logs</span>
-                    </a>
-
-                @endif
-
-            </nav>
-
-            <!-- SIDEBAR BOTTOM -->
-            <div class="sidebar-bottom">
-
-                <div class="sidebar-user">
-
-                    <div class="sidebar-user-avatar">
-                        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                    </div>
-
-                    <div class="sidebar-user-info">
-                        <strong>{{ auth()->user()->name }}</strong>
-                        <span>{{ ucfirst(auth()->user()->role) }}</span>
-                    </div>
-
+                <div class="sidebar-user-info">
+                    <strong>{{ auth()->user()->name }}</strong>
+                    <span>{{ ucfirst(auth()->user()->role) }}</span>
                 </div>
-
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-
-                    <button type="submit" class="sidebar-logout">
-                        <i class="bi bi-box-arrow-left"></i>
-                        Logout
-                    </button>
-                </form>
 
             </div>
 
-        </aside>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
 
-        <!-- SIDEBAR BACKDROP -->
-        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-
-        <!-- MAIN CONTENT -->
-        <main class="main-content">
-
-            <!-- TOPBAR -->
-            <header class="topbar">
-
-                <button type="button"
-                        class="sidebar-toggle"
-                        id="sidebarToggle"
-                        aria-label="Toggle navigation">
-                    <i class="bi bi-list"></i>
+                <button type="submit" class="sidebar-logout">
+                    <i class="bi bi-box-arrow-left"></i>
+                    Logout
                 </button>
+            </form>
 
-                <!-- PERMANENT HEADER -->
-                <div class="topbar-title">
-                    <h6>Automatic Student Attendance System</h6>
+        </div>
+
+    </aside>
+
+    <!-- SIDEBAR BACKDROP -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+
+            <button type="button"
+                    class="sidebar-toggle"
+                    id="sidebarToggle"
+                    aria-label="Toggle navigation">
+                <i class="bi bi-list"></i>
+            </button>
+
+            <div class="topbar-title">
+                <h6>Automatic Student Attendance System</h6>
+            </div>
+
+            <div class="topbar-right">
+
+                <div class="topbar-date">
+                    <i class="bi bi-calendar3"></i>
+
+                    <div class="topbar-date-info">
+                        <span class="topbar-date-day">
+                            {{ now()->format('l') }}
+                        </span>
+
+                        <span class="topbar-date-value">
+                            {{ now()->format('F d, Y') }}
+                        </span>
+                    </div>
                 </div>
-
-                <!-- DATE ONLY: NO USER INITIAL BESIDE IT -->
-                <div class="topbar-right">
-
-                    <div class="topbar-date">
-
-                        <i class="bi bi-calendar3"></i>
-
-                        <div class="topbar-date-info">
-
-                            <span class="topbar-date-day">
-                                {{ now()->format('l') }}
-                            </span>
-
-                            <span class="topbar-date-value">
-                                {{ now()->format('F d, Y') }}
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </header>
-
-            <!-- PAGE CONTENT -->
-            <div class="page-content">
-
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible fade show">
-
-                        <i class="bi bi-check-circle me-2"></i>
-                        {{ session('success') }}
-
-                        <button type="button"
-                                class="btn-close"
-                                data-bs-dismiss="alert"
-                                aria-label="Close"></button>
-
-                    </div>
-                @endif
-
-                @if(session('error'))
-                    <div class="alert alert-danger alert-dismissible fade show">
-
-                        <i class="bi bi-exclamation-circle me-2"></i>
-                        {{ session('error') }}
-
-                        <button type="button"
-                                class="btn-close"
-                                data-bs-dismiss="alert"
-                                aria-label="Close"></button>
-
-                    </div>
-                @endif
-
-                @if($errors->any())
-                    <div class="alert alert-danger alert-dismissible fade show">
-
-                        <strong>Please correct the following errors:</strong>
-
-                        <ul class="mb-0 mt-2">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-
-                        <button type="button"
-                                class="btn-close"
-                                data-bs-dismiss="alert"
-                                aria-label="Close"></button>
-
-                    </div>
-                @endif
-
-                @yield('content')
 
             </div>
 
-            <!-- FOOTER -->
-            <footer class="app-footer">
-                <span>Automatic Student Attendance Monitoring System</span>
-                <span>© {{ date('Y') }}</span>
-            </footer>
+        </header>
 
-        </main>
+        <!-- PAGE CONTENT -->
+        <div class="page-content">
 
-    </div>
+            @if(session('success'))
+                <div class="alert alert-success alert-dismissible fade show">
+                    <i class="bi bi-check-circle me-2"></i>
+                    {{ session('success') }}
 
-    @stack('scripts')
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="alert"
+                            aria-label="Close"></button>
+                </div>
+            @endif
+
+            @if(session('error'))
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <i class="bi bi-exclamation-circle me-2"></i>
+                    {{ session('error') }}
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="alert"
+                            aria-label="Close"></button>
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div class="alert alert-danger alert-dismissible fade show">
+
+                    <strong>Please correct the following errors:</strong>
+
+                    <ul class="mb-0 mt-2">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="alert"
+                            aria-label="Close"></button>
+                </div>
+            @endif
+
+            @yield('content')
+
+        </div>
+
+        <!-- FOOTER -->
+        <footer class="app-footer">
+            <span>Automatic Student Attendance Monitoring System</span>
+            <span>© {{ date('Y') }}</span>
+        </footer>
+
+    </main>
+
+</div>
+
+@stack('scripts')
 
 </body>
 </html>

@@ -15,14 +15,16 @@ class AttendanceProcessingService
         $device,
         string $eventId,
         string $rfidUid,
-        int $fingerprintTemplateId
+        int $fingerprintTemplateId,
+        ?int $selectedScheduleId = null
     ): array {
         return DB::transaction(function () use (
             $student,
             $device,
             $eventId,
             $rfidUid,
-            $fingerprintTemplateId
+            $fingerprintTemplateId,
+            $selectedScheduleId
         ) {
             $now = now(config('app.timezone', 'Asia/Manila'));
 
@@ -44,7 +46,8 @@ class AttendanceProcessingService
                 );
             }
 
-            $schedule = Schedule::query()
+            // Use the schedule selected by the administrator.
+            $scheduleQuery = Schedule::query()
                 ->where('is_active', true)
                 ->where(function ($query) use ($student) {
                     $query->whereNull('course')
@@ -57,23 +60,33 @@ class AttendanceProcessingService
                 ->where(function ($query) use ($student) {
                     $query->whereNull('section')
                         ->orWhere('section', $student->section);
-                })
-                ->orderByRaw(
-                    '(course IS NOT NULL) DESC,
-                     (year_level IS NOT NULL) DESC,
-                     (section IS NOT NULL) DESC'
-                )
+                });
+
+            if ($selectedScheduleId) {
+                $scheduleQuery->whereKey($selectedScheduleId);
+            } else {
+                // Backward-compatible fallback for other callers.
+                $scheduleQuery
+                    ->orderByRaw(
+                        '(course IS NOT NULL) DESC,
+                         (year_level IS NOT NULL) DESC,
+                         (section IS NOT NULL) DESC'
+                    );
+            }
+
+            $schedule = $scheduleQuery
                 ->lockForUpdate()
                 ->first();
 
             if (!$schedule) {
                 return $this->rejected(
-                    'No active schedule matches this student.'
+                    $selectedScheduleId
+                        ? 'This student does not belong to the selected schedule.'
+                        : 'No active schedule matches this student.'
                 );
             }
 
             $schoolDays = $schedule->school_days ?? [];
-
             $today = strtolower($now->format('l'));
 
             $validSchoolDays = array_map(
@@ -133,7 +146,6 @@ class AttendanceProcessingService
 
                 return $this->attendanceResponse(
                     $attendance,
-                    $schedule,
                     $now,
                     'time_in',
                     'Time In recorded successfully.',
@@ -145,7 +157,6 @@ class AttendanceProcessingService
             if ($attendance->time_out !== null) {
                 return $this->attendanceResponse(
                     $attendance,
-                    $schedule,
                     $now,
                     'already_completed',
                     'Time In and Time Out have already been recorded today.',
@@ -153,11 +164,10 @@ class AttendanceProcessingService
                 );
             }
 
-            // A repeated scan before scheduled Time Out is not Time Out.
+            // Do not record Time Out before its scheduled time.
             if ($currentTime < $schedule->time_out_time) {
                 return $this->attendanceResponse(
                     $attendance,
-                    $schedule,
                     $now,
                     'already_timed_in',
                     'Time In has already been recorded. Please scan again at the scheduled Time Out.',
@@ -177,7 +187,6 @@ class AttendanceProcessingService
 
             return $this->attendanceResponse(
                 $attendance,
-                $schedule,
                 $now,
                 'time_out',
                 'Time Out recorded successfully.',
@@ -186,13 +195,8 @@ class AttendanceProcessingService
         }, 3);
     }
 
-    /**
-     * Build the attendance response and recalculate
-     * occupancy across the entire shared classroom.
-     */
     private function attendanceResponse(
         Attendance $attendance,
-        Schedule $schedule,
         $now,
         string $action,
         string $message,

@@ -2,7 +2,13 @@
 @forelse ($logs as $log)
 
     @php
-        $metadata = $log->metadata ?? [];
+        $metadata = is_array($log->metadata)
+            ? $log->metadata
+            : [];
+
+        $metadataStudent = is_array($metadata['student'] ?? null)
+            ? $metadata['student']
+            : [];
 
         $attendanceRecorded = (bool) (
             $metadata['attendance_recorded'] ?? false
@@ -13,10 +19,15 @@
         $studentName = $log->student
             ? trim(
                 $log->student->first_name . ' ' .
-                ($log->student->middle_name ? $log->student->middle_name . ' ' : '') .
+                ($log->student->middle_name
+                    ? $log->student->middle_name . ' '
+                    : '') .
                 $log->student->last_name
             )
-            : 'Unknown Student';
+            : ($metadataStudent['name'] ?? 'Unknown Student');
+
+        $studentId = $log->student?->student_id
+            ?? ($metadataStudent['student_id'] ?? '—');
 
         $attendanceLabel = 'Not Recorded';
 
@@ -31,80 +42,78 @@
         } elseif ($attendanceAction === 'already_completed') {
             $attendanceLabel = 'Already Completed';
         }
+
+        $identityVerified = strtolower($log->result ?? '') === 'verified';
     @endphp
 
     <tr>
-
-        {{-- Date and time --}}
+        {{-- EVENT DATE AND TIME --}}
         <td>
             @if ($log->event_at)
                 <div class="fw-semibold text-dark">
                     {{ $log->event_at->format('M d, Y') }}
                 </div>
+
                 <div class="text-muted small">
                     {{ $log->event_at->format('h:i:s A') }}
                 </div>
             @else
-                <span class="text-muted">—</span>
+                —
             @endif
         </td>
 
-        {{-- Student --}}
+        {{-- STUDENT --}}
         <td>
-            @if ($log->student)
-                <div class="fw-semibold text-dark">
-                    {{ $studentName }}
-                </div>
-                <div class="text-muted small">
-                    {{ $log->student->student_id }}
-                </div>
-            @else
-                <span class="text-muted">Unknown Student</span>
-            @endif
+            <div class="fw-semibold text-dark">
+                {{ $studentName }}
+            </div>
+
+            <div class="text-muted small">
+                {{ $studentId }}
+            </div>
         </td>
 
-        {{-- Device --}}
+        {{-- DEVICE --}}
         <td>
             @if ($log->device)
                 <div class="fw-semibold">
                     {{ $log->device->name }}
                 </div>
+
                 <div class="text-muted small">
                     {{ $log->device->device_id }}
                 </div>
             @else
-                <span class="text-muted">Unknown Device</span>
+                Unknown Device
             @endif
         </td>
 
-        {{-- RFID --}}
+        {{-- RFID UID --}}
         <td>
-            <code>
-                {{ $log->rfid_uid ?: '—' }}
-            </code>
+            <code>{{ $log->rfid_uid ?: '—' }}</code>
         </td>
 
-        {{-- Fingerprint --}}
+        {{-- FINGERPRINT TEMPLATE ID --}}
         <td>
             {{ $log->fingerprint_template_id ?? '—' }}
         </td>
 
-        {{-- Identity result --}}
+        {{-- IDENTITY VERIFICATION --}}
         <td>
-            @if ($log->result === 'verified')
+            @if ($identityVerified)
                 <span class="monitoring-badge badge-verified">
-                    <i class="bi bi-check-circle me-1"></i>
+                    <i class="bi bi-check-circle"></i>
                     Verified
                 </span>
             @else
                 <span class="monitoring-badge badge-rejected">
-                    <i class="bi bi-x-circle me-1"></i>
+                    <i class="bi bi-x-circle"></i>
                     Rejected
                 </span>
             @endif
         </td>
 
-        {{-- Attendance outcome --}}
+        {{-- ATTENDANCE RESULT --}}
         <td>
             @if ($attendanceRecorded)
                 <span class="monitoring-badge badge-recorded">
@@ -117,27 +126,28 @@
             @endif
         </td>
 
-        {{-- Message --}}
-        <td style="min-width: 200px; max-width: 300px;">
+        {{-- MESSAGE --}}
+        <td style="min-width: 200px; max-width: 300px; white-space: normal;">
             <span class="text-muted">
                 {{ $log->message ?: 'No message available.' }}
             </span>
         </td>
-
     </tr>
 
 @empty
 
     <tr>
         <td colspan="8">
-            <div class="monitoring-empty">
+            <div class="management-empty">
                 <i class="bi bi-clipboard-data"></i>
 
-                <h6>No Attendance Events Found</h6>
+                <h6 class="fw-bold mt-2">
+                    No Verification Events Found
+                </h6>
 
-                <p>
-                    No matching verification events are available.
-                    Events will appear here when the attendance device sends data.
+                <p class="text-muted mb-0">
+                    Verification events will appear here when the attendance
+                    device sends data to Laravel.
                 </p>
             </div>
         </td>

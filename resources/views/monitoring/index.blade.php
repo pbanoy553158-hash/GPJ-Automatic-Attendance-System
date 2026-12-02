@@ -1,8 +1,8 @@
 
 @extends('layouts.app')
 
-@section('title', 'Attendance Monitoring')
-@section('page-heading', 'Attendance Monitoring')
+@section('title', 'Classroom Attendance Monitoring')
+@section('page-heading', 'Classroom Attendance Monitoring')
 
 @section('content')
 <style>
@@ -30,19 +30,22 @@
         pointer-events: none;
     }
 
+    .hero-icon, .section-icon, .summary-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
     .hero-icon {
         width: 58px;
         height: 58px;
         border-radius: 17px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
         background: rgba(255,255,255,.13);
         font-size: 27px;
-        flex-shrink: 0;
     }
 
-    .management-card {
+    .management-card, .summary-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
         border-radius: 16px;
@@ -50,9 +53,11 @@
         box-shadow: 0 3px 14px rgba(0,0,0,.035);
     }
 
+    .management-card { margin-bottom: 24px; }
+
     .management-card-header {
         padding: 20px 22px;
-        border-bottom: 1px solid #eeeeee;
+        border-bottom: 1px solid #eee;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -76,18 +81,14 @@
         width: 42px;
         height: 42px;
         border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
         background: rgba(232,121,36,.10);
         color: #e87924;
         font-size: 19px;
-        flex-shrink: 0;
     }
 
     .management-filters {
         padding: 20px 22px;
-        border-bottom: 1px solid #eeeeee;
+        border-bottom: 1px solid #eee;
     }
 
     .management-page .form-label {
@@ -113,11 +114,6 @@
         box-shadow: 0 0 0 3px rgba(232,121,36,.10);
     }
 
-    .management-page .form-control::placeholder {
-        color: #a0a0a0;
-        font-size: 13px;
-    }
-
     .management-page .btn {
         border-radius: 9px;
         font-size: 13px;
@@ -132,8 +128,7 @@
         padding: 0 18px;
     }
 
-    .btn-filter:hover,
-    .btn-filter:focus {
+    .btn-filter:hover {
         background: #d96b18;
         border-color: #d96b18;
         color: #fff;
@@ -147,14 +142,9 @@
         justify-content: center;
     }
 
-    /* SUMMARY CARDS */
     .summary-card {
-        background: var(--bs-body-bg);
-        border: 1px solid #ececec;
-        border-radius: 15px;
         padding: 20px;
         height: 100%;
-        box-shadow: 0 3px 14px rgba(0,0,0,.025);
     }
 
     .summary-label {
@@ -175,14 +165,9 @@
         width: 43px;
         height: 43px;
         border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
         font-size: 19px;
-        flex-shrink: 0;
     }
 
-    /* TABLE */
     .management-table {
         margin: 0;
         white-space: nowrap;
@@ -196,25 +181,20 @@
         text-transform: uppercase;
         letter-spacing: .035em;
         font-weight: 750;
-        border-bottom: 1px solid #eeeeee;
+        border-bottom: 1px solid #eee;
     }
 
     .management-table tbody td {
         padding: 14px 15px;
         font-size: 13px;
         vertical-align: middle;
-        border-color: #eeeeee;
+        border-color: #eee;
     }
 
-    .management-table tbody tr:hover {
-        background: #fffaf5;
-    }
+    .management-table tbody tr:hover { background: #fffaf5; }
+    .management-table tbody tr:last-child td { border-bottom: 0; }
 
-    .management-table tbody tr:last-child td {
-        border-bottom: 0;
-    }
-
-    .management-status {
+    .monitoring-badge {
         display: inline-flex;
         align-items: center;
         gap: 5px;
@@ -223,6 +203,26 @@
         font-size: 11px;
         font-weight: 700;
         white-space: nowrap;
+    }
+
+    .badge-verified, .badge-recorded, .badge-present {
+        color: #157347;
+        background: #d1e7dd;
+    }
+
+    .badge-rejected, .badge-not-recorded, .badge-absent {
+        color: #b02a37;
+        background: #f8d7da;
+    }
+
+    .badge-late {
+        color: #997404;
+        background: #fff3cd;
+    }
+
+    .badge-neutral {
+        color: #495057;
+        background: #e9ecef;
     }
 
     .management-empty {
@@ -236,21 +236,9 @@
         color: #b5b5b5;
     }
 
-    .management-empty-title {
-        font-size: 14px;
-        font-weight: 700;
-        margin-bottom: 5px;
-    }
-
-    .management-empty-text {
-        color: #888;
-        font-size: 12px;
-        margin: 0;
-    }
-
     .management-pagination {
         padding: 16px 22px;
-        border-top: 1px solid #eeeeee;
+        border-top: 1px solid #eee;
     }
 
     .management-breadcrumb {
@@ -306,20 +294,17 @@
                 </div>
 
                 <div>
-                    <h3 class="fw-bold mb-1">Attendance Monitoring</h3>
+                    <h3 class="fw-bold mb-1">Classroom Attendance Monitoring</h3>
                     <p class="mb-0 text-white-50" style="font-size:13px;">
-                        Monitor RFID and fingerprint verification events in real time.
+                        Monitor student attendance, RFID and fingerprint verification in real time.
                     </p>
                 </div>
             </div>
 
-            <button type="button"
-                    class="btn btn-light px-3 py-2"
+            <button type="button" class="btn btn-light px-3 py-2"
                     id="refresh-monitoring">
-                <i class="bi bi-arrow-clockwise me-1"></i>
-                Refresh
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
             </button>
-
         </div>
     </div>
 
@@ -328,7 +313,7 @@
         <i class="bi bi-house-door me-1"></i>
         Dashboard
         <i class="bi bi-chevron-right mx-2"></i>
-        <span class="fw-semibold text-body">Attendance Monitoring</span>
+        <span class="fw-semibold text-body">Classroom Attendance</span>
     </div>
 
     {{-- SUMMARY CARDS --}}
@@ -343,7 +328,6 @@
                             {{ $summary['total_events'] ?? 0 }}
                         </div>
                     </div>
-
                     <div class="summary-icon bg-primary bg-opacity-10 text-primary">
                         <i class="bi bi-clipboard-data"></i>
                     </div>
@@ -360,7 +344,6 @@
                             {{ $summary['verified'] ?? 0 }}
                         </div>
                     </div>
-
                     <div class="summary-icon bg-success bg-opacity-10 text-success">
                         <i class="bi bi-shield-check"></i>
                     </div>
@@ -377,7 +360,6 @@
                             {{ $summary['rejected'] ?? 0 }}
                         </div>
                     </div>
-
                     <div class="summary-icon bg-danger bg-opacity-10 text-danger">
                         <i class="bi bi-shield-x"></i>
                     </div>
@@ -389,12 +371,11 @@
             <div class="summary-card">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
-                        <div class="summary-label">Attendance Entries Today</div>
+                        <div class="summary-label">Official Attendance Today</div>
                         <div class="summary-value text-warning" id="summary-attendance">
                             {{ $summary['attendance_entries'] ?? 0 }}
                         </div>
                     </div>
-
                     <div class="summary-icon bg-warning bg-opacity-10 text-warning">
                         <i class="bi bi-calendar-check"></i>
                     </div>
@@ -402,26 +383,164 @@
             </div>
         </div>
 
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="summary-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="summary-label">Students Currently Inside</div>
+                        <div class="summary-value text-primary" id="summary-inside">
+                            {{ $summary['students_inside'] ?? 0 }}
+                        </div>
+                    </div>
+                    <div class="summary-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-people"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="summary-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="summary-label">Classroom Power Status</div>
+                        <div class="summary-value text-success" id="summary-power">
+                            {{ $summary['classroom_power'] ?? 'OFF' }}
+                        </div>
+                    </div>
+                    <div class="summary-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-lightning-charge"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 
-    {{-- MAIN MONITORING CARD --}}
+    {{-- FILTERS --}}
     <div class="management-card">
 
-        {{-- CARD HEADER --}}
         <div class="management-card-header">
+            <div class="d-flex align-items-center gap-3">
+                <div class="section-icon">
+                    <i class="bi bi-funnel"></i>
+                </div>
 
+                <div>
+                    <h6 class="management-card-title">Attendance Filters</h6>
+                    <p class="management-card-subtitle">
+                        Search by student, RFID UID, device, or select an event date.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="management-filters">
+            <form method="GET" action="{{ route('monitoring.index') }}"
+                  class="row g-3 align-items-end">
+
+                <div class="col-lg-5 col-md-6">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control"
+                           placeholder="Student name, student ID, RFID UID, device..."
+                           value="{{ request('search') }}">
+                </div>
+
+                <div class="col-lg-3 col-md-3">
+                    <label class="form-label">Verification Result</label>
+                    <select name="result" class="form-select">
+                        <option value="">All results</option>
+                        <option value="verified" @selected(request('result') === 'verified')>
+                            Verified
+                        </option>
+                        <option value="rejected" @selected(request('result') === 'rejected')>
+                            Rejected
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-lg-2 col-md-3">
+                    <label class="form-label">Event Date</label>
+                    <input type="date" name="date" class="form-control"
+                           value="{{ request('date') }}">
+                </div>
+
+                <div class="col-lg-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-filter flex-fill">
+                        <i class="bi bi-search me-1"></i> Search
+                    </button>
+
+                    <a href="{{ route('monitoring.index') }}"
+                       class="btn btn-outline-secondary btn-reset">
+                        Reset
+                    </a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    {{-- OFFICIAL ATTENDANCE RECORDS --}}
+    <div class="management-card">
+
+        <div class="management-card-header">
+            <div class="d-flex align-items-center gap-3">
+                <div class="section-icon">
+                    <i class="bi bi-people"></i>
+                </div>
+
+                <div>
+                    <h6 class="management-card-title">Classroom Attendance Records</h6>
+                    <p class="management-card-subtitle">
+                        Official attendance records, including Time In, Time Out, duration, and status.
+                    </p>
+                </div>
+            </div>
+
+            <span class="monitoring-live-indicator">
+                <span class="monitoring-live-dot"></span>
+                Live Monitoring
+            </span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table management-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Student ID</th>
+                        <th>Course / Year / Section</th>
+                        <th>Class / Schedule</th>
+                        <th>Date</th>
+                        <th>Time In</th>
+                        <th>Time Out</th>
+                        <th>Duration</th>
+                        <th>Status</th>
+                        <th>Verification</th>
+                        <th>Device</th>
+                    </tr>
+                </thead>
+
+                <tbody id="monitoring-attendance-body">
+                    @include('monitoring.partials.attendance')
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- VERIFICATION LOGS --}}
+    <div class="management-card">
+
+        <div class="management-card-header">
             <div class="d-flex align-items-center gap-3">
                 <div class="section-icon">
                     <i class="bi bi-list-check"></i>
                 </div>
 
                 <div>
-                    <h6 class="management-card-title">
-                        Verification Logs
-                    </h6>
-
+                    <h6 class="management-card-title">RFID & Fingerprint Verification Logs</h6>
                     <p class="management-card-subtitle">
-                        View RFID and fingerprint verification activity and attendance results.
+                        Every successful and rejected verification attempt from the device.
                     </p>
                 </div>
             </div>
@@ -437,71 +556,10 @@
                     Last updated: {{ now()->format('M d, Y h:i:s A') }}
                 </div>
             </div>
-
         </div>
 
-        {{-- FILTERS --}}
-        <div class="management-filters">
-            <form method="GET"
-                  action="{{ route('monitoring.index') }}"
-                  class="row g-3 align-items-end">
-
-                <div class="col-lg-5 col-md-6">
-                    <label class="form-label">Search Attendance Event</label>
-
-                    <input type="text"
-                           name="search"
-                           class="form-control"
-                           placeholder="Search student, RFID UID, device..."
-                           value="{{ request('search') }}">
-                </div>
-
-                <div class="col-lg-3 col-md-3">
-                    <label class="form-label">Verification Result</label>
-
-                    <select name="result" class="form-select">
-                        <option value="">All results</option>
-
-                        <option value="verified"
-                            @selected(request('result') === 'verified')>
-                            Verified
-                        </option>
-
-                        <option value="rejected"
-                            @selected(request('result') === 'rejected')>
-                            Rejected
-                        </option>
-                    </select>
-                </div>
-
-                <div class="col-lg-2 col-md-3">
-                    <label class="form-label">Event Date</label>
-
-                    <input type="date"
-                           name="date"
-                           class="form-control"
-                           value="{{ request('date') }}">
-                </div>
-
-                <div class="col-lg-2 col-md-12 d-flex gap-2">
-                    <button type="submit" class="btn btn-filter flex-fill">
-                        <i class="bi bi-search me-1"></i>
-                        Search
-                    </button>
-
-                    <a href="{{ route('monitoring.index') }}"
-                       class="btn btn-outline-secondary btn-reset">
-                        Reset
-                    </a>
-                </div>
-
-            </form>
-        </div>
-
-        {{-- TABLE --}}
         <div class="table-responsive">
             <table class="table management-table align-middle">
-
                 <thead>
                     <tr>
                         <th>Date / Time</th>
@@ -510,7 +568,7 @@
                         <th>RFID UID</th>
                         <th>Fingerprint ID</th>
                         <th>Identity</th>
-                        <th>Attendance</th>
+                        <th>Attendance Result</th>
                         <th>Message</th>
                     </tr>
                 </thead>
@@ -518,11 +576,9 @@
                 <tbody id="monitoring-log-body">
                     @include('monitoring.partials.logs')
                 </tbody>
-
             </table>
         </div>
 
-        {{-- PAGINATION --}}
         <div class="management-pagination" id="monitoring-pagination">
             {{ $logs->withQueryString()->links() }}
         </div>
@@ -538,22 +594,58 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const refreshButton = document.getElementById('refresh-monitoring');
     const logBody = document.getElementById('monitoring-log-body');
+    const attendanceBody = document.getElementById('monitoring-attendance-body');
     const updateStatus = document.getElementById('monitoring-update-status');
+    const pagination = document.getElementById('monitoring-pagination');
 
-    const totalEvents = document.getElementById('summary-total');
-    const verifiedEvents = document.getElementById('summary-verified');
-    const rejectedEvents = document.getElementById('summary-rejected');
-    const attendanceEntries = document.getElementById('summary-attendance');
+    const feedUrl = @json(route('monitoring.feed'));
 
-    const feedUrl = @json(route('monitoring.feed', request()->query()));
+    const filters = @json(request()->only([
+        'search',
+        'result',
+        'date'
+    ]));
+
+    const params = new URLSearchParams();
+
+    Object.entries(filters).forEach(([key, value]) => {
+        if (value !== null && value !== '') {
+            params.append(key, value);
+        }
+    });
+
+    const finalFeedUrl = params.toString()
+        ? feedUrl + '?' + params.toString()
+        : feedUrl;
 
     let isRefreshing = false;
 
+    function updateSummary(summary) {
+
+        if (!summary) return;
+
+        document.getElementById('summary-total').textContent =
+            summary.total_events ?? 0;
+
+        document.getElementById('summary-verified').textContent =
+            summary.verified ?? 0;
+
+        document.getElementById('summary-rejected').textContent =
+            summary.rejected ?? 0;
+
+        document.getElementById('summary-attendance').textContent =
+            summary.attendance_entries ?? 0;
+
+        document.getElementById('summary-inside').textContent =
+            summary.students_inside ?? 0;
+
+        document.getElementById('summary-power').textContent =
+            summary.classroom_power ?? 'OFF';
+    }
+
     function refreshMonitoring() {
 
-        if (isRefreshing) {
-            return;
-        }
+        if (isRefreshing) return;
 
         isRefreshing = true;
 
@@ -563,7 +655,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<span class="spinner-border spinner-border-sm me-1"></span> Refreshing';
         }
 
-        fetch(feedUrl, {
+        fetch(finalFeedUrl, {
             method: 'GET',
             headers: {
                 'Accept': 'application/json',
@@ -571,45 +663,34 @@ document.addEventListener('DOMContentLoaded', function () {
             },
             cache: 'no-store'
         })
+
         .then(response => {
+
             if (!response.ok) {
-                throw new Error('Unable to refresh attendance monitoring.');
+                throw new Error('Unable to refresh monitoring data.');
             }
 
             return response.json();
         })
+
         .then(data => {
 
-            if (data.html !== undefined && logBody) {
+            if (logBody && data.html !== undefined) {
                 logBody.innerHTML = data.html;
             }
 
-            if (data.summary) {
-
-                if (totalEvents) {
-                    totalEvents.textContent = data.summary.total_events ?? 0;
-                }
-
-                if (verifiedEvents) {
-                    verifiedEvents.textContent = data.summary.verified ?? 0;
-                }
-
-                if (rejectedEvents) {
-                    rejectedEvents.textContent = data.summary.rejected ?? 0;
-                }
-
-                if (attendanceEntries) {
-                    attendanceEntries.textContent =
-                        data.summary.attendance_entries ?? 0;
-                }
+            if (attendanceBody && data.attendance_html !== undefined) {
+                attendanceBody.innerHTML = data.attendance_html;
             }
+
+            updateSummary(data.summary);
 
             if (updateStatus) {
                 updateStatus.textContent =
                     'Last updated: ' + (data.updated_at ?? 'Just now');
             }
-
         })
+
         .catch(error => {
 
             console.error(error);
@@ -618,8 +699,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 updateStatus.textContent =
                     'Unable to refresh. Retrying automatically.';
             }
-
         })
+
         .finally(() => {
 
             isRefreshing = false;
@@ -629,7 +710,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 refreshButton.innerHTML =
                     '<i class="bi bi-arrow-clockwise me-1"></i> Refresh';
             }
-
         });
     }
 
@@ -637,7 +717,7 @@ document.addEventListener('DOMContentLoaded', function () {
         refreshButton.addEventListener('click', refreshMonitoring);
     }
 
-    // Refresh automatically every 10 seconds.
+    // Automatically refresh every 10 seconds.
     setInterval(refreshMonitoring, 10000);
 
 });
