@@ -49,16 +49,6 @@
         'Other',
     ];
 
-    $sectionOptions = [
-        'A',
-        'B',
-        'C',
-        'D',
-        'E',
-        'F',
-        'Other',
-    ];
-
     $statusOptions = [
         'active' => 'Active',
         'inactive' => 'Inactive',
@@ -76,6 +66,20 @@
     }
 
     $phoneDigits = substr($phoneDigits, 0, 10);
+
+    $dateOfBirth = old(
+        'date_of_birth',
+        $student->date_of_birth
+            ? \Illuminate\Support\Carbon::parse($student->date_of_birth)->format('Y-m-d')
+            : ''
+    );
+
+    $registrationDate = old(
+        'registration_date',
+        $student->registration_date
+            ? \Illuminate\Support\Carbon::parse($student->registration_date)->format('Y-m-d')
+            : ''
+    );
 @endphp
 
 <style>
@@ -85,7 +89,6 @@
         color: var(--bs-body-color);
     }
 
-    /* PAGE HERO */
     .student-hero {
         position: relative;
         overflow: hidden;
@@ -126,13 +129,11 @@
         margin: 0;
     }
 
-    /* BREADCRUMB */
     .student-breadcrumb {
         font-size: 12px;
         color: var(--bs-secondary-color);
     }
 
-    /* FORM CARDS */
     .student-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
@@ -187,7 +188,6 @@
         padding: 24px;
     }
 
-    /* FORM CONTROLS */
     .student-page .form-label {
         font-size: 13px;
         font-weight: 650;
@@ -240,7 +240,6 @@
         line-height: 1.5;
     }
 
-    /* PHOTO */
     .student-photo-area {
         border: 1px dashed #dedede;
         border-radius: 12px;
@@ -274,7 +273,6 @@
         background: #fff;
     }
 
-    /* VALIDATION */
     .student-page .alert {
         font-size: 13px;
     }
@@ -283,7 +281,6 @@
         line-height: 1.7;
     }
 
-    /* FORM ACTIONS - INSIDE FORM */
     .student-form-actions {
         display: flex;
         justify-content: flex-end;
@@ -570,7 +567,7 @@
                             name="date_of_birth"
                             class="form-control"
                             max="{{ now()->format('Y-m-d') }}"
-                            value="{{ old('date_of_birth', $student->date_of_birth?->format('Y-m-d')) }}"
+                            value="{{ $dateOfBirth }}"
                         >
                     </div>
 
@@ -751,7 +748,7 @@
                     </div>
 
                     {{-- YEAR LEVEL --}}
-                    <div class="col-md-3">
+                    <div class="col-md-6">
 
                         <label class="form-label">
                             Year Level
@@ -769,32 +766,6 @@
                                     @selected(old('year_level', $student->year_level) === $year)
                                 >
                                     {{ $year }}
-                                </option>
-                            @endforeach
-
-                        </select>
-
-                    </div>
-
-                    {{-- SECTION --}}
-                    <div class="col-md-3">
-
-                        <label class="form-label">
-                            Section
-                        </label>
-
-                        <select name="section" class="form-select">
-
-                            <option value="">
-                                Select section
-                            </option>
-
-                            @foreach($sectionOptions as $section)
-                                <option
-                                    value="{{ $section }}"
-                                    @selected(old('section', $student->section) === $section)
-                                >
-                                    {{ $section === 'Other' ? 'Other' : 'Section ' . $section }}
                                 </option>
                             @endforeach
 
@@ -844,11 +815,26 @@
                             name="registration_date"
                             class="form-control"
                             max="{{ now()->format('Y-m-d') }}"
-                            value="{{ old('registration_date', $student->registration_date?->format('Y-m-d')) }}"
+                            value="{{ $registrationDate }}"
                         >
 
                     </div>
 
+                </div>
+
+                <div class="alert alert-light border rounded-3 mt-4 mb-0">
+                    <div class="d-flex gap-2 align-items-start">
+                        <i class="bi bi-info-circle text-warning mt-1"></i>
+
+                        <div>
+                            <strong class="d-block mb-1">Classroom Assignment</strong>
+
+                            <span class="text-muted">
+                                Students are assigned to a classroom through Schedule Management.
+                                You do not need to select a classroom or section when registering a student.
+                            </span>
+                        </div>
+                    </div>
                 </div>
 
             </div>

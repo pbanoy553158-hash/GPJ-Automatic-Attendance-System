@@ -10,12 +10,6 @@ use Throwable;
 
 class StudentController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | Student List
-    |--------------------------------------------------------------------------
-    */
-
     public function index(Request $request)
     {
         $students = Student::query()
@@ -35,10 +29,7 @@ class StudentController extends Controller
                 });
             })
             ->when($request->filled('status'), function ($query) use ($request) {
-                $query->where(
-                    'enrollment_status',
-                    $request->status
-                );
+                $query->where('enrollment_status', $request->status);
             })
             ->latest()
             ->paginate(10)
@@ -47,24 +38,12 @@ class StudentController extends Controller
         return view('students.index', compact('students'));
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Create Student Form
-    |--------------------------------------------------------------------------
-    */
-
     public function create()
     {
         return view('students.create', [
             'student' => new Student(),
         ]);
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Store Student
-    |--------------------------------------------------------------------------
-    */
 
     public function store(Request $request)
     {
@@ -75,82 +54,20 @@ class StudentController extends Controller
                 'max:255',
                 'unique:students,student_id',
             ],
-
-            'first_name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-
-            'middle_name' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'last_name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-
-            'gender' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
-
-            'date_of_birth' => [
-                'nullable',
-                'date',
-                'before_or_equal:today',
-            ],
-
-            'course' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'year_level' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
-            'section' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
-            'email' => [
-                'nullable',
-                'email',
-                'max:255',
-            ],
-
-            'contact_number' => [
-                'nullable',
-                'string',
-                'max:30',
-            ],
-
+            'first_name' => ['required', 'string', 'max:255'],
+            'middle_name' => ['nullable', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'gender' => ['nullable', 'string', 'max:50'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'course' => ['nullable', 'string', 'max:255'],
+            'year_level' => ['nullable', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'contact_number' => ['nullable', 'string', 'max:30'],
             'enrollment_status' => [
                 'required',
-                Rule::in([
-                    'active',
-                    'inactive',
-                    'graduated',
-                    'transferred',
-                ]),
+                Rule::in(['active', 'inactive', 'graduated', 'transferred']),
             ],
-
-            'registration_date' => [
-                'nullable',
-                'date',
-            ],
-
+            'registration_date' => ['nullable', 'date'],
             'photo' => [
                 'nullable',
                 'image',
@@ -160,10 +77,6 @@ class StudentController extends Controller
         ]);
 
         unset($validated['photo']);
-
-        /*
-         * Upload student photo.
-         */
 
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')
@@ -183,12 +96,8 @@ class StudentController extends Controller
         try {
             Student::create($validated);
         } catch (Throwable $e) {
-
-            // Remove uploaded file if student creation fails.
             if (!empty($validated['photo_path'])) {
-                Storage::disk('public')->delete(
-                    $validated['photo_path']
-                );
+                Storage::disk('public')->delete($validated['photo_path']);
             }
 
             throw $e;
@@ -198,12 +107,6 @@ class StudentController extends Controller
             ->route('students.index')
             ->with('success', 'Student registered successfully.');
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Student Details
-    |--------------------------------------------------------------------------
-    */
 
     public function show(Student $student)
     {
@@ -219,22 +122,10 @@ class StudentController extends Controller
         return view('students.show', compact('student'));
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Edit Student Form
-    |--------------------------------------------------------------------------
-    */
-
     public function edit(Student $student)
     {
         return view('students.edit', compact('student'));
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Update Student
-    |--------------------------------------------------------------------------
-    */
 
     public function update(Request $request, Student $student)
     {
@@ -243,85 +134,22 @@ class StudentController extends Controller
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('students', 'student_id')
-                    ->ignore($student->id),
+                Rule::unique('students', 'student_id')->ignore($student->id),
             ],
-
-            'first_name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-
-            'middle_name' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'last_name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-
-            'gender' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
-
-            'date_of_birth' => [
-                'nullable',
-                'date',
-                'before_or_equal:today',
-            ],
-
-            'course' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-
-            'year_level' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
-            'section' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
-            'email' => [
-                'nullable',
-                'email',
-                'max:255',
-            ],
-
-            'contact_number' => [
-                'nullable',
-                'string',
-                'max:30',
-            ],
-
+            'first_name' => ['required', 'string', 'max:255'],
+            'middle_name' => ['nullable', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'gender' => ['nullable', 'string', 'max:50'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'course' => ['nullable', 'string', 'max:255'],
+            'year_level' => ['nullable', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'contact_number' => ['nullable', 'string', 'max:30'],
             'enrollment_status' => [
                 'required',
-                Rule::in([
-                    'active',
-                    'inactive',
-                    'graduated',
-                    'transferred',
-                ]),
+                Rule::in(['active', 'inactive', 'graduated', 'transferred']),
             ],
-
-            'registration_date' => [
-                'nullable',
-                'date',
-            ],
-
+            'registration_date' => ['nullable', 'date'],
             'photo' => [
                 'nullable',
                 'image',
@@ -334,10 +162,6 @@ class StudentController extends Controller
 
         $oldPhotoPath = $student->photo_path;
         $newPhotoPath = null;
-
-        /*
-         * Upload replacement photo first.
-         */
 
         if ($request->hasFile('photo')) {
             $newPhotoPath = $request->file('photo')
@@ -357,18 +181,12 @@ class StudentController extends Controller
         try {
             $student->update($validated);
         } catch (Throwable $e) {
-
-            // Keep the old photo and remove the new upload if update fails.
             if ($newPhotoPath) {
                 Storage::disk('public')->delete($newPhotoPath);
             }
 
             throw $e;
         }
-
-        /*
-         * Delete old photo only after successful update.
-         */
 
         if (
             $newPhotoPath &&
@@ -383,15 +201,8 @@ class StudentController extends Controller
             ->with('success', 'Student information updated successfully.');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Archive Student
-    |--------------------------------------------------------------------------
-    */
-
     public function destroy(Student $student)
     {
-        // Soft delete only. Keep the student photo and related records.
         $student->delete();
 
         return redirect()

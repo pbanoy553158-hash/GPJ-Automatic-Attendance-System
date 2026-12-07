@@ -7,10 +7,8 @@ return [
     | Third Party Services
     |--------------------------------------------------------------------------
     |
-    | This file is for storing the credentials for third party services such
-    | as Resend, Postmark, AWS, and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
+    | This file stores credentials and configuration for third-party
+    | services used by the application.
     |
     */
 
@@ -33,6 +31,36 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | SMS Gateway Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Semaphore is used as the SMS provider.
+    | SMS remains disabled until explicitly enabled.
+    |
+    */
+
+    'sms' => [
+
+        'enabled' => env('SMS_ENABLED', false),
+
+        'provider' => env('SMS_PROVIDER', 'semaphore'),
+
+        'semaphore' => [
+
+            'api_key' => env('SEMAPHORE_API_KEY'),
+
+            'sender_name' => env('SEMAPHORE_SENDER_NAME'),
+
+            'url' => 'https://api.semaphore.co/api/v4/messages',
+
+            'timeout' => 15,
+
+        ],
+
     ],
 
 ];

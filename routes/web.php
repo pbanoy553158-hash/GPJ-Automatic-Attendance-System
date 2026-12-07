@@ -8,9 +8,11 @@ use App\Http\Controllers\GuardianController;
 use App\Http\Controllers\RfidCardController;
 use App\Http\Controllers\FingerprintController;
 use App\Http\Controllers\AttendanceMonitoringController;
+use App\Http\Controllers\AttendanceSessionController;
 use App\Http\Controllers\ClassroomAutomationController;
-use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\SmsNotificationController;
+use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Support\Facades\Route;
 
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect()->route('dashboard');
-});
+})->name('home');
 
 /*
 |--------------------------------------------------------------------------
@@ -52,23 +54,52 @@ Route::middleware([
     EnsureUserHasRole::class . ':admin,staff',
 ])->group(function () {
 
-    // Dashboard
+    /*
+    |--------------------------------------------------------------------------
+    | Dashboard
+    |--------------------------------------------------------------------------
+    */
+
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
 
-    // Student Management
+    /*
+    |--------------------------------------------------------------------------
+    | Student Management
+    |--------------------------------------------------------------------------
+    */
+
     Route::resource('students', StudentController::class);
 
-    // Guardian Management
+    /*
+    |--------------------------------------------------------------------------
+    | Guardian Management
+    |--------------------------------------------------------------------------
+    */
+
     Route::resource('guardians', GuardianController::class);
 
-    // RFID Management
-    Route::resource('rfid', RfidCardController::class)
-        ->parameters(['rfid' => 'rfid']);
+    /*
+    |--------------------------------------------------------------------------
+    | RFID Management
+    |--------------------------------------------------------------------------
+    */
 
-    // Fingerprint Management
+    Route::resource('rfid', RfidCardController::class)
+        ->parameters([
+            'rfid' => 'rfid',
+        ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fingerprint Management
+    |--------------------------------------------------------------------------
+    */
+
     Route::resource('fingerprints', FingerprintController::class)
-        ->except(['show']);
+        ->except([
+            'show',
+        ]);
 
     Route::post('/fingerprints/register-from-device', [
         FingerprintController::class,
@@ -80,26 +111,9 @@ Route::middleware([
         'activate',
     ])->name('fingerprints.activate');
 
-    // Attendance Monitoring
-    Route::get('/modules/monitoring', [
-        AttendanceMonitoringController::class,
-        'index',
-    ])->name('monitoring.index');
-
-    Route::get('/modules/monitoring/feed', [
-        AttendanceMonitoringController::class,
-        'feed',
-    ])->name('monitoring.feed');
-
-    // Classroom Automation
-    Route::get('/modules/classroom-automation', [
-        ClassroomAutomationController::class,
-        'index',
-    ])->name('classroom-automation.index');
-
     /*
     |--------------------------------------------------------------------------
-    | Schedule Management - ADMIN ONLY
+    | Schedule Management
     |--------------------------------------------------------------------------
     */
 
@@ -139,14 +153,94 @@ Route::middleware([
 
     });
 
-    // Other Placeholder Modules
+    /*
+    |--------------------------------------------------------------------------
+    | Attendance Session Management
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/attendance-sessions/start', [
+        AttendanceSessionController::class,
+        'start',
+    ])->name('attendance-sessions.start');
+
+    Route::post('/attendance-sessions/{attendanceSession}/end', [
+        AttendanceSessionController::class,
+        'end',
+    ])->name('attendance-sessions.end');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Attendance Monitoring
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/modules/monitoring', [
+        AttendanceMonitoringController::class,
+        'index',
+    ])->name('monitoring.index');
+
+    Route::get('/modules/monitoring/feed', [
+        AttendanceMonitoringController::class,
+        'feed',
+    ])->name('monitoring.feed');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Past Attendance Sessions
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/modules/monitoring/past', [
+        AttendanceMonitoringController::class,
+        'past',
+    ])->name('monitoring.past');
+
+    Route::get('/modules/monitoring/past/{session}', [
+        AttendanceMonitoringController::class,
+        'pastShow',
+    ])->name('monitoring.past.show');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Classroom Automation
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/modules/classroom-automation', [
+        ClassroomAutomationController::class,
+        'index',
+    ])->name('classroom-automation.index');
+
+    /*
+    |--------------------------------------------------------------------------
+    | SMS Notifications
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/modules/sms', [
+        SmsNotificationController::class,
+        'index',
+    ])->name('sms.index');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Placeholder Modules
+    |--------------------------------------------------------------------------
+    */
+
     // Keep this after specific module routes.
     Route::get('/modules/{module}', [
         ModulePlaceholderController::class,
         'show',
     ])->name('modules.placeholder');
 
-    // Logout
+    /*
+    |--------------------------------------------------------------------------
+    | Logout
+    |--------------------------------------------------------------------------
+    */
+
     Route::post('/logout', [LoginController::class, 'logout'])
         ->name('logout');
 

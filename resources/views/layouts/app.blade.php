@@ -1,7 +1,6 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -54,7 +53,7 @@
             margin: 0;
             font-size: 16px;
             font-weight: 700;
-            letter-spacing: -0.3px;
+            letter-spacing: -.3px;
             color: var(--text-primary, #1e293b);
         }
 
@@ -71,7 +70,7 @@
             padding: 7px 11px;
             border: 1px solid var(--border-color, #e5e7eb);
             border-radius: 9px;
-            background: var(--card-bg, #ffffff);
+            background: var(--card-bg, #fff);
         }
 
         .topbar-date i {
@@ -155,10 +154,12 @@
 
 <div class="app-shell">
 
-    <!-- SIDEBAR -->
+    {{-- SIDEBAR --}}
     <aside class="sidebar" id="sidebar">
 
+        {{-- BRAND --}}
         <div class="sidebar-brand">
+
             <div class="sidebar-brand-icon">
                 <i class="bi bi-fingerprint"></i>
             </div>
@@ -167,13 +168,14 @@
                 <h5>Attendance</h5>
                 <span>Monitoring System</span>
             </div>
+
         </div>
 
         <div class="sidebar-divider"></div>
 
         <nav class="sidebar-nav">
 
-            <!-- MAIN MENU -->
+            {{-- MAIN MENU --}}
             <div class="sidebar-section-label">MAIN MENU</div>
 
             <a href="{{ route('dashboard') }}"
@@ -206,7 +208,7 @@
                 <span>Fingerprint Registration</span>
             </a>
 
-            <!-- ATTENDANCE -->
+            {{-- ATTENDANCE --}}
             <div class="sidebar-section-label">ATTENDANCE</div>
 
             <a href="{{ route('monitoring.index') }}"
@@ -215,7 +217,7 @@
                 <span>Attendance Monitoring</span>
             </a>
 
-            <!-- SCHEDULE MANAGEMENT: ADMIN ONLY -->
+            {{-- SCHEDULE MANAGEMENT: ADMIN ONLY --}}
             @if(auth()->user()->isAdmin())
 
                 <a href="{{ route('schedules.index') }}"
@@ -226,14 +228,14 @@
 
             @endif
 
-            <!-- CLASSROOM AUTOMATION -->
+            {{-- CLASSROOM AUTOMATION --}}
             <a href="{{ route('classroom-automation.index') }}"
                class="sidebar-link {{ request()->routeIs('classroom-automation.*') ? 'active' : '' }}">
                 <i class="bi bi-lightning-charge"></i>
                 <span>Classroom Automation</span>
             </a>
 
-            <!-- SYSTEM -->
+            {{-- SYSTEM --}}
             <div class="sidebar-section-label">SYSTEM</div>
 
             <a href="{{ route('modules.placeholder', ['module' => 'reports']) }}"
@@ -254,7 +256,7 @@
                 <span>Device Management</span>
             </a>
 
-            <!-- ADMINISTRATION -->
+            {{-- ADMINISTRATION --}}
             @if(auth()->user()->isAdmin())
 
                 <div class="sidebar-section-label">ADMINISTRATION</div>
@@ -281,7 +283,7 @@
 
         </nav>
 
-        <!-- SIDEBAR BOTTOM -->
+        {{-- SIDEBAR BOTTOM --}}
         <div class="sidebar-bottom">
 
             <div class="sidebar-user">
@@ -310,13 +312,13 @@
 
     </aside>
 
-    <!-- SIDEBAR BACKDROP -->
+    {{-- SIDEBAR BACKDROP --}}
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- MAIN CONTENT -->
+    {{-- MAIN CONTENT --}}
     <main class="main-content">
 
-        <!-- TOPBAR -->
+        {{-- TOPBAR --}}
         <header class="topbar">
 
             <button type="button"
@@ -333,28 +335,34 @@
             <div class="topbar-right">
 
                 <div class="topbar-date">
+
                     <i class="bi bi-calendar3"></i>
 
                     <div class="topbar-date-info">
+
                         <span class="topbar-date-day">
-                            {{ now()->format('l') }}
+                            {{ now(config('app.timezone', 'Asia/Manila'))->format('l') }}
                         </span>
 
                         <span class="topbar-date-value">
-                            {{ now()->format('F d, Y') }}
+                            {{ now(config('app.timezone', 'Asia/Manila'))->format('F d, Y') }}
                         </span>
+
                     </div>
+
                 </div>
 
             </div>
 
         </header>
 
-        <!-- PAGE CONTENT -->
+        {{-- PAGE CONTENT --}}
         <div class="page-content">
 
             @if(session('success'))
+
                 <div class="alert alert-success alert-dismissible fade show">
+
                     <i class="bi bi-check-circle me-2"></i>
                     {{ session('success') }}
 
@@ -362,11 +370,15 @@
                             class="btn-close"
                             data-bs-dismiss="alert"
                             aria-label="Close"></button>
+
                 </div>
+
             @endif
 
             @if(session('error'))
+
                 <div class="alert alert-danger alert-dismissible fade show">
+
                     <i class="bi bi-exclamation-circle me-2"></i>
                     {{ session('error') }}
 
@@ -374,10 +386,13 @@
                             class="btn-close"
                             data-bs-dismiss="alert"
                             aria-label="Close"></button>
+
                 </div>
+
             @endif
 
             @if($errors->any())
+
                 <div class="alert alert-danger alert-dismissible fade show">
 
                     <strong>Please correct the following errors:</strong>
@@ -392,22 +407,32 @@
                             class="btn-close"
                             data-bs-dismiss="alert"
                             aria-label="Close"></button>
+
                 </div>
+
             @endif
 
             @yield('content')
 
         </div>
 
-        <!-- FOOTER -->
+        {{-- FOOTER --}}
         <footer class="app-footer">
+
             <span>Automatic Student Attendance Monitoring System</span>
-            <span>© {{ date('Y') }}</span>
+
+            <span>
+                © {{ now(config('app.timezone', 'Asia/Manila'))->format('Y') }}
+            </span>
+
         </footer>
 
     </main>
 
 </div>
+
+{{-- Bootstrap JavaScript for modals, alerts, and dismiss buttons --}}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 @stack('scripts')
 

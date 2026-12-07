@@ -12,7 +12,6 @@
         margin: auto;
     }
 
-    /* Page Header */
     .management-hero {
         position: relative;
         overflow: hidden;
@@ -35,30 +34,38 @@
         pointer-events: none;
     }
 
+    .hero-icon,
+    .section-icon,
+    .summary-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
     .hero-icon {
         width: 58px;
         height: 58px;
         border-radius: 17px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
         background: rgba(255,255,255,.13);
         font-size: 27px;
-        flex-shrink: 0;
     }
 
-    /* Management Card */
-    .management-card {
+    .management-card,
+    .summary-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
         border-radius: 16px;
-        overflow: hidden;
         box-shadow: 0 3px 14px rgba(0,0,0,.035);
+    }
+
+    .management-card {
+        overflow: hidden;
     }
 
     .management-card-header {
         padding: 20px 22px;
-        border-bottom: 1px solid #eeeeee;
+        border-bottom: 1px solid #eee;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -83,16 +90,176 @@
         width: 42px;
         height: 42px;
         border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
         background: rgba(232,121,36,.10);
         color: #e87924;
         font-size: 19px;
-        flex-shrink: 0;
     }
 
-    /* Active Schedule Notice */
+    .summary-card {
+        padding: 20px;
+        height: 100%;
+    }
+
+    .summary-label {
+        color: #777;
+        font-size: 12px;
+        font-weight: 500;
+        margin-bottom: 7px;
+    }
+
+    .summary-value {
+        color: var(--bs-body-color);
+        font-size: 25px;
+        font-weight: 650;
+    }
+
+    .summary-icon {
+        width: 43px;
+        height: 43px;
+        border-radius: 12px;
+        font-size: 19px;
+    }
+
+    .management-filters {
+        padding: 20px 22px;
+        border-bottom: 1px solid #eee;
+    }
+
+    .management-page .form-label {
+        font-size: 13px;
+        font-weight: 550;
+        margin-bottom: 7px;
+        color: #555;
+    }
+
+    .management-page .form-control,
+    .management-page .form-select {
+        height: 42px;
+        min-height: 42px;
+        border-radius: 9px;
+        font-size: 13px;
+        border-color: #dedede;
+        box-shadow: none;
+    }
+
+    .management-page .form-control:focus,
+    .management-page .form-select:focus {
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232,121,36,.10);
+    }
+
+    .btn-orange {
+        background: #e87924;
+        border-color: #e87924;
+        color: #fff;
+    }
+
+    .btn-orange:hover {
+        background: #d96b18;
+        border-color: #d96b18;
+        color: #fff;
+    }
+
+    .management-page .btn {
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 550;
+    }
+
+    .management-table {
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .management-table thead th {
+        background: #fafafa;
+        color: #777;
+        padding: 14px 15px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .035em;
+        font-weight: 750;
+        border-bottom: 1px solid #eee;
+    }
+
+    .management-table tbody td {
+        padding: 14px 15px;
+        font-size: 13px;
+        vertical-align: middle;
+        border-color: #eee;
+    }
+
+    .management-table tbody tr:hover {
+        background: #fffaf5;
+    }
+
+    .management-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .schedule-name {
+        font-weight: 650;
+        color: var(--bs-body-color);
+        font-size: 13px;
+    }
+
+    .schedule-subtext {
+        font-size: 11px;
+        color: #888;
+        margin-top: 3px;
+    }
+
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 10px;
+        border-radius: 30px;
+        font-size: 11px;
+        font-weight: 650;
+    }
+
+    .management-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 10px;
+        border-radius: 30px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .management-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .management-actions .btn {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+
+    .management-pagination {
+        padding: 16px 22px;
+        border-top: 1px solid #eee;
+    }
+
+    .management-pagination .pagination {
+        margin-bottom: 0;
+    }
+
+    .management-breadcrumb {
+        font-size: 12px;
+        color: var(--bs-secondary-color);
+    }
+
     .schedule-notice {
         padding: 15px 18px;
         border-radius: 12px;
@@ -120,88 +287,15 @@
         color: #997404;
     }
 
-    /* Table */
-    .management-table {
-        margin: 0;
-        white-space: nowrap;
-    }
-
-    .management-table thead th {
-        background: #fafafa;
-        color: #777;
-        padding: 14px 15px;
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: .035em;
-        font-weight: 750;
-        border-bottom: 1px solid #eeeeee;
-    }
-
-    .management-table tbody td {
-        padding: 14px 15px;
-        font-size: 13px;
-        vertical-align: middle;
-        border-color: #eeeeee;
-    }
-
-    .management-table tbody tr:hover {
-        background: #fffaf5;
-    }
-
-    .management-table tbody tr:last-child td {
-        border-bottom: 0;
-    }
-
-    /* Schedule Information */
-    .schedule-name {
-        font-weight: 650;
-        color: #333;
-        font-size: 13px;
-    }
-
-    .schedule-subtext {
-        color: #888;
-        font-size: 12px;
-        margin-top: 3px;
-    }
-
-    /* Status */
-    .management-status {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 6px 10px;
-        border-radius: 30px;
-        font-size: 11px;
-        font-weight: 700;
-    }
-
-    /* Action Buttons */
-    .management-actions {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-    }
-
-    .management-actions .btn {
-        width: 32px;
-        height: 32px;
-        padding: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 8px;
-        font-size: 13px;
-    }
-
-    /* Empty State */
-    .management-empty {
+    .management-empty,
+    .empty-state {
         text-align: center;
-        padding: 48px 20px !important;
+        padding: 45px 20px !important;
         white-space: normal;
     }
 
-    .management-empty i {
+    .management-empty i,
+    .empty-state i {
         font-size: 38px;
         color: #b5b5b5;
     }
@@ -218,32 +312,20 @@
         margin: 0;
     }
 
-    /* Pagination */
-    .management-pagination {
-        padding: 16px 22px;
-        border-top: 1px solid #eeeeee;
-    }
-
-    .management-pagination .pagination {
-        margin-bottom: 0;
-    }
-
-    .management-breadcrumb {
-        font-size: 12px;
-        color: var(--bs-secondary-color);
-    }
-
     @media(max-width: 767px) {
         .management-hero {
             padding: 21px;
         }
 
-        .management-card-header {
-            padding: 16px 18px;
+        .management-table {
+            min-width: 1250px;
         }
 
+        .management-card-header,
+        .management-filters,
         .management-pagination {
-            padding: 15px 18px;
+            padding-left: 17px;
+            padding-right: 17px;
         }
 
         .management-hero .btn {
@@ -260,7 +342,6 @@
              style="z-index:1;">
 
             <div class="d-flex align-items-center gap-3">
-
                 <div class="hero-icon">
                     <i class="bi bi-calendar-week"></i>
                 </div>
@@ -268,10 +349,9 @@
                 <div>
                     <h3 class="fw-bold mb-1">Schedule Management</h3>
                     <p class="mb-0 text-white-50" style="font-size:13px;">
-                        Configure class schedules and attendance time rules.
+                        Manage class schedules, classroom assignments, and attendance time configurations.
                     </p>
                 </div>
-
             </div>
 
             <a href="{{ route('schedules.create') }}"
@@ -291,11 +371,27 @@
         <span class="fw-semibold text-body">Schedule Management</span>
     </div>
 
+    {{-- Alerts --}}
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-circle me-2"></i>
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
     {{-- Active Schedule Notice --}}
-    @if($activeSchedule)
+    @if(isset($activeSchedule) && $activeSchedule)
 
         <div class="schedule-notice schedule-notice-active">
-
             <i class="bi bi-check-circle-fill"></i>
 
             <div>
@@ -315,16 +411,14 @@
                 @endif
 
                 <div class="small mt-1">
-                    This schedule is currently being used for attendance monitoring.
+                    This schedule is currently active for attendance monitoring.
                 </div>
             </div>
-
         </div>
 
-    @else
+    @elseif(isset($activeSchedule))
 
         <div class="schedule-notice schedule-notice-inactive">
-
             <i class="bi bi-exclamation-triangle-fill"></i>
 
             <div>
@@ -333,159 +427,269 @@
                     No active schedule is currently selected. Activate a schedule to use it for attendance monitoring.
                 </div>
             </div>
-
         </div>
 
     @endif
 
-    {{-- Unified Schedule Records Card --}}
+    {{-- Summary Cards --}}
+    <div class="row g-3 mb-4">
+
+        <div class="col-6 col-xl-3">
+            <div class="summary-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="summary-label">Total Schedules</div>
+                        <div class="summary-value">
+                            {{ $summary['total'] ?? (isset($schedules) ? $schedules->total() : 0) }}
+                        </div>
+                    </div>
+
+                    <div class="summary-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-calendar3"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="summary-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="summary-label">Active Schedules</div>
+                        <div class="summary-value text-success">
+                            {{ $summary['active'] ?? 0 }}
+                        </div>
+                    </div>
+
+                    <div class="summary-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-check-circle"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="summary-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="summary-label">Inactive Schedules</div>
+                        <div class="summary-value text-secondary">
+                            {{ $summary['inactive'] ?? 0 }}
+                        </div>
+                    </div>
+
+                    <div class="summary-icon bg-secondary bg-opacity-10 text-secondary">
+                        <i class="bi bi-calendar-x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="summary-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="summary-label">Assigned Students</div>
+                        <div class="summary-value text-warning">
+                            {{ $summary['students'] ?? 0 }}
+                        </div>
+                    </div>
+
+                    <div class="summary-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-people"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    {{-- Schedule Records --}}
     <div class="management-card">
 
-        {{-- Card Header --}}
         <div class="management-card-header">
-
             <div class="d-flex align-items-center gap-3">
-
                 <div class="section-icon">
-                    <i class="bi bi-calendar2-range"></i>
+                    <i class="bi bi-list-ul"></i>
                 </div>
 
                 <div>
-                    <h6 class="management-card-title">
-                        Class Schedules
-                    </h6>
-
+                    <h6 class="management-card-title">Class Schedules</h6>
                     <p class="management-card-subtitle">
-                        View and manage available class schedules and attendance time rules.
+                        View each schedule's classroom, assigned students, and attendance time rules.
                     </p>
                 </div>
-
             </div>
 
             <span class="badge rounded-pill bg-light text-dark border px-3 py-2"
                   style="font-size:12px;">
                 {{ $schedules->total() }} Records
             </span>
+        </div>
 
+        {{-- Search and Filters --}}
+        <div class="management-filters">
+            <form method="GET"
+                  action="{{ route('schedules.index') }}"
+                  class="row g-3 align-items-end">
+
+                <div class="col-lg-7 col-md-6">
+                    <label class="form-label">Search Schedule</label>
+                    <input type="text"
+                           name="search"
+                           class="form-control"
+                           value="{{ request('search') }}"
+                           placeholder="Search schedule, course, year level, or classroom...">
+                </div>
+
+                <div class="col-lg-3 col-md-3">
+                    <label class="form-label">Schedule Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All statuses</option>
+
+                        <option value="active"
+                            @selected(request('status') === 'active')>
+                            Active
+                        </option>
+
+                        <option value="inactive"
+                            @selected(request('status') === 'inactive')>
+                            Inactive
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-lg-2 col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-orange flex-fill">
+                        <i class="bi bi-search me-1"></i>
+                        Search
+                    </button>
+
+                    <a href="{{ route('schedules.index') }}"
+                       class="btn btn-outline-secondary d-flex align-items-center justify-content-center px-3">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </a>
+                </div>
+
+            </form>
         </div>
 
         {{-- Schedule Table --}}
         <div class="table-responsive">
-
             <table class="table management-table align-middle">
 
                 <thead>
                     <tr>
-                        <th>Schedule Information</th>
+                        <th>Schedule</th>
                         <th>Course</th>
-                        <th>Year / Section</th>
-                        <th>Class Time</th>
+                        <th>Year Level</th>
+                        <th>Classroom</th>
+                        <th>Class End Month</th>
                         <th>School Days</th>
+                        <th>School Time</th>
+                        <th>Students</th>
+                        <th>Academic Year</th>
                         <th>Status</th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
 
                 <tbody>
-
                     @forelse($schedules as $schedule)
 
                         <tr>
-
-                            {{-- Schedule Information --}}
                             <td>
-                                <div class="d-flex align-items-center gap-3">
+                                <div class="schedule-name">
+                                    {{ $schedule->name }}
+                                </div>
 
-                                    <div class="section-icon">
-                                        <i class="bi bi-calendar-event"></i>
-                                    </div>
-
-                                    <div>
-                                        <div class="schedule-name">
-                                            {{ $schedule->name }}
-                                        </div>
-
-                                        <div class="schedule-subtext">
-                                            {{ $schedule->academic_year ?? 'No academic year' }}
-                                        </div>
-                                    </div>
-
+                                <div class="schedule-subtext">
+                                    {{ $schedule->semester ?: 'No semester specified' }}
                                 </div>
                             </td>
 
-                            {{-- Course --}}
                             <td>
-                                <span class="fw-semibold">
-                                    {{ $schedule->course ?: 'All Courses' }}
+                                {{ $schedule->course ?: '—' }}
+                            </td>
+
+                            <td>
+                                {{ $schedule->year_level ?: '—' }}
+                            </td>
+
+                            <td>
+                                <span class="badge bg-light text-dark border">
+                                    {{ $schedule->classroom ?: 'Not assigned' }}
                                 </span>
                             </td>
 
-                            {{-- Year / Section --}}
                             <td>
-                                <div class="fw-semibold">
-                                    {{ $schedule->year_level ?: 'All Years' }}
+                                {{ $schedule->class_end_month ?: '—' }}
+                            </td>
+
+                            <td>
+                                <div style="max-width:180px; white-space:normal;">
+                                    @php
+                                        $schoolDays = $schedule->school_days;
+
+                                        if (is_string($schoolDays)) {
+                                            $schoolDays = json_decode($schoolDays, true) ?: [];
+                                        }
+
+                                        $schoolDays = is_array($schoolDays) ? $schoolDays : [];
+                                    @endphp
+
+                                    {{ count($schoolDays) ? implode(', ', $schoolDays) : 'Not specified' }}
+                                </div>
+                            </td>
+
+                            <td>
+                                <div>
+                                    {{ $schedule->school_start_time
+                                        ? \Carbon\Carbon::parse($schedule->school_start_time)->format('h:i A')
+                                        : '—' }}
                                 </div>
 
                                 <div class="schedule-subtext">
-                                    {{ $schedule->section ? 'Section '.$schedule->section : 'All Sections' }}
+                                    Out:
+                                    {{ $schedule->time_out_time
+                                        ? \Carbon\Carbon::parse($schedule->time_out_time)->format('h:i A')
+                                        : '—' }}
                                 </div>
                             </td>
 
-                            {{-- Class Time --}}
                             <td>
-                                <div class="fw-semibold">
-                                    {{ \Carbon\Carbon::parse($schedule->school_start_time)->format('h:i A') }}
-                                    –
-                                    {{ \Carbon\Carbon::parse($schedule->time_out_time)->format('h:i A') }}
-                                </div>
+                                <span class="fw-semibold">
+                                    {{ $schedule->students_count ?? $schedule->students()->count() }}
+                                </span>
 
                                 <div class="schedule-subtext">
-                                    <i class="bi bi-clock me-1"></i>
-                                    Cutoff:
-                                    {{ \Carbon\Carbon::parse($schedule->attendance_cutoff)->format('h:i A') }}
+                                    Assigned students
                                 </div>
                             </td>
 
-                            {{-- School Days --}}
                             <td>
-                                @if(!empty($schedule->school_days))
-                                    <span class="text-body">
-                                        {{ implode(', ', $schedule->school_days) }}
-                                    </span>
-                                @else
-                                    <span class="text-muted">
-                                        Not specified
-                                    </span>
-                                @endif
+                                {{ $schedule->academic_year ?: '—' }}
                             </td>
 
-                            {{-- Status --}}
                             <td>
                                 @if($schedule->is_active)
-
                                     <span class="management-status bg-success bg-opacity-10 text-success">
                                         <i class="bi bi-check-circle-fill"></i>
                                         Active
                                     </span>
-
                                 @else
-
                                     <span class="management-status bg-secondary bg-opacity-10 text-secondary">
                                         <i class="bi bi-pause-circle-fill"></i>
                                         Inactive
                                     </span>
-
                                 @endif
                             </td>
 
-                            {{-- Actions --}}
                             <td class="text-end">
-
                                 <div class="management-actions">
 
                                     {{-- Activate --}}
                                     @if(!$schedule->is_active)
-
                                         <form method="POST"
                                               action="{{ route('schedules.activate', $schedule) }}"
                                               onsubmit="return confirm('Activate this schedule? Other active schedules will be deactivated.')">
@@ -498,9 +702,7 @@
                                                     title="Activate Schedule">
                                                 <i class="bi bi-check-circle"></i>
                                             </button>
-
                                         </form>
-
                                     @endif
 
                                     {{-- Edit --}}
@@ -510,46 +712,55 @@
                                         <i class="bi bi-pencil"></i>
                                     </a>
 
-                                    {{-- Delete --}}
-                                    <form method="POST"
-                                          action="{{ route('schedules.destroy', $schedule) }}"
-                                          onsubmit="return confirm('Are you sure you want to delete this schedule?')">
+                                    {{-- Delete only when no attendance history exists --}}
+                                    @if(($schedule->attendance_count ?? $schedule->attendance()->count()) == 0)
 
-                                        @csrf
-                                        @method('DELETE')
+                                        <form method="POST"
+                                              action="{{ route('schedules.destroy', $schedule) }}"
+                                              onsubmit="return confirm('Are you sure you want to delete this schedule?')">
 
-                                        <button type="submit"
-                                                class="btn btn-outline-danger"
-                                                title="Delete Schedule">
-                                            <i class="bi bi-trash"></i>
+                                            @csrf
+                                            @method('DELETE')
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger"
+                                                    title="Delete Schedule">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+
+                                    @else
+
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                disabled
+                                                title="Schedule has attendance history">
+                                            <i class="bi bi-lock"></i>
                                         </button>
 
-                                    </form>
+                                    @endif
 
                                 </div>
-
                             </td>
-
                         </tr>
 
                     @empty
 
                         <tr>
-                            <td colspan="7" class="management-empty">
+                            <td colspan="11" class="management-empty">
 
-                                <i class="bi bi-calendar-x d-block mb-3"></i>
+                                <i class="bi bi-calendar2-x d-block mb-3"></i>
 
                                 <div class="management-empty-title">
                                     No Schedule Records Found
                                 </div>
 
                                 <p class="management-empty-text mb-3">
-                                    There are currently no class schedules registered.
+                                    There are currently no class schedules matching your search.
                                 </p>
 
                                 <a href="{{ route('schedules.create') }}"
-                                   class="btn btn-sm"
-                                   style="background:#e87924;color:white;padding:9px 16px;">
+                                   class="btn btn-orange btn-sm">
                                     <i class="bi bi-plus-circle me-1"></i>
                                     Create Schedule
                                 </a>
@@ -558,20 +769,16 @@
                         </tr>
 
                     @endforelse
-
                 </tbody>
 
             </table>
-
         </div>
 
         {{-- Pagination --}}
         @if($schedules->hasPages())
-
             <div class="management-pagination">
                 {{ $schedules->links() }}
             </div>
-
         @endif
 
     </div>

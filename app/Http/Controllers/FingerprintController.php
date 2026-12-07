@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\QueryException;
 
 class FingerprintController extends Controller
 {
@@ -31,7 +32,8 @@ class FingerprintController extends Controller
                 $q->where('template_id', 'like', "%{$search}%")
                     ->orWhere('device_id', 'like', "%{$search}%")
                     ->orWhereHas('student', function ($studentQuery) use ($search) {
-                        $studentQuery->where('student_id', 'like', "%{$search}%")
+                        $studentQuery
+                            ->where('student_id', 'like', "%{$search}%")
                             ->orWhere('first_name', 'like', "%{$search}%")
                             ->orWhere('last_name', 'like', "%{$search}%");
                     });
@@ -65,30 +67,84 @@ class FingerprintController extends Controller
     }
 
     /**
-     * Display the manual registration form.
+     * Automatically resolve the ESP32 device used for registration.
      *
-     * This remains available for administrative mapping.
-     * The actual USB enrollment will use registerFromDevice().
+     * Preferred device:
+     * services.attendance.device_id
+     *
+     * Default:
+     * ESP32-ATTENDANCE-01
+     *
+     * If the configured device is not found, a fallback is allowed
+     * only when exactly one active device exists.
      */
-    public function create(): View
+    private function getRegistrationDevice(): ?Device
+    {
+        $configuredDeviceId = config(
+            'services.attendance.device_id',
+            'ESP32-ATTENDANCE-01'
+        );
+
+        $device = Device::where('device_id', $configuredDeviceId)
+            ->where('is_active', true)
+            ->first();
+
+        if ($device) {
+            return $device;
+        }
+
+        $activeDevices = Device::where('is_active', true)->get();
+
+        if ($activeDevices->count() === 1) {
+            return $activeDevices->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Display fingerprint registration.
+     *
+     * The student is received from the RFID registration redirect.
+     * The device is resolved automatically; no device dropdown is needed.
+     */
+    public function create(Request $request): View
     {
         $students = Student::where('enrollment_status', 'active')
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
 
-        $devices = Device::where('is_active', true)
-            ->orderBy('name')
-            ->get();
+        $selectedStudentId = $request->query('student_id');
 
-        return view('fingerprints.create', compact(
-            'students',
-            'devices'
-        ));
+        if ($selectedStudentId) {
+            $selectedStudent = $students->firstWhere(
+                'id',
+                (int) $selectedStudentId
+            );
+
+            $selectedStudentId = $selectedStudent
+                ? $selectedStudent->id
+                : null;
+        }
+
+        $device = $this->getRegistrationDevice();
+
+        return view('fingerprints.create', [
+            'fingerprint' => new FingerprintTemplate(),
+            'students' => $students,
+            'selectedStudentId' => $selectedStudentId,
+            'registrationDevice' => $device,
+            'registrationDeviceId' => $device?->device_id,
+            'deviceAvailable' => $device !== null,
+            'isEdit' => false,
+        ]);
     }
 
     /**
-     * Manually store a fingerprint mapping.
+     * Save a fingerprint mapping through the regular form.
+     *
+     * The ESP32 device is resolved automatically on the server.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -100,24 +156,28 @@ class FingerprintController extends Controller
                     ->where('enrollment_status', 'active'),
             ],
 
-            'device_id' => [
-                'required',
-                'string',
-                Rule::exists('devices', 'device_id')
-                    ->where('is_active', true),
-            ],
-
             'template_id' => [
                 'required',
                 'integer',
                 'min:1',
-                'max:65535',
+                'max:200',
             ],
         ]);
 
+        $device = $this->getRegistrationDevice();
+
+        if (!$device) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'device_id' =>
+                        'No active ESP32 registration device is configured. Check your active device record and ATTENDANCE_DEVICE_ID setting.',
+                ]);
+        }
+
         $slotExists = FingerprintTemplate::where(
             'device_id',
-            $validated['device_id']
+            $device->device_id
         )
             ->where('template_id', $validated['template_id'])
             ->exists();
@@ -127,87 +187,18 @@ class FingerprintController extends Controller
                 ->withInput()
                 ->withErrors([
                     'template_id' =>
-                        'This template ID already has a mapping on this device.',
+                        'This fingerprint template slot is already registered on the configured ESP32.',
                 ]);
         }
 
-        $fingerprint = DB::transaction(function () use ($validated) {
-            return FingerprintTemplate::create([
-                'student_id' => $validated['student_id'],
-                'device_id' => $validated['device_id'],
-                'template_id' => $validated['template_id'],
-                'status' => 'active',
-                'registered_at' => now(),
-                'deactivated_at' => null,
-            ]);
-        });
-
-        $this->writeAuditLog(
-            'create',
-            $fingerprint,
-            null,
-            $fingerprint->toArray(),
-            'Manually registered fingerprint template mapping.'
-        );
-
-        return redirect()
-            ->route('fingerprints.index')
-            ->with('success', 'Fingerprint template registered successfully.');
-    }
-
-    /**
-     * Save a fingerprint after successful USB enrollment.
-     *
-     * RFID IS NOT REQUIRED HERE.
-     *
-     * The local USB bridge reports the template ID after the AS608
-     * successfully enrolls and stores the fingerprint.
-     */
-    public function registerFromDevice(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'student_id' => [
-                'required',
-                'integer',
-                Rule::exists('students', 'id')
-                    ->where('enrollment_status', 'active'),
-            ],
-
-            'device_id' => [
-                'required',
-                'string',
-                Rule::exists('devices', 'device_id')
-                    ->where('is_active', true),
-            ],
-
-            'template_id' => [
-                'required',
-                'integer',
-                'min:1',
-                'max:65535',
-            ],
-        ]);
-
-        // Prevent assigning an occupied AS608 template slot twice.
-        $slotExists = FingerprintTemplate::where(
-            'device_id',
-            $validated['device_id']
-        )
-            ->where('template_id', $validated['template_id'])
-            ->exists();
-
-        if ($slotExists) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This fingerprint template ID is already registered on this device.',
-            ], 409);
-        }
-
         try {
-            $fingerprint = DB::transaction(function () use ($validated) {
+            $fingerprint = DB::transaction(function () use (
+                $validated,
+                $device
+            ) {
                 return FingerprintTemplate::create([
                     'student_id' => $validated['student_id'],
-                    'device_id' => $validated['device_id'],
+                    'device_id' => $device->device_id,
                     'template_id' => $validated['template_id'],
                     'status' => 'active',
                     'registered_at' => now(),
@@ -220,14 +211,107 @@ class FingerprintController extends Controller
                 $fingerprint,
                 null,
                 $fingerprint->toArray(),
-                'Fingerprint successfully enrolled through USB and linked to student.'
+                'Registered fingerprint template using the automatically configured ESP32 device.'
+            );
+
+        } catch (QueryException $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'template_id' =>
+                        'The fingerprint template could not be saved. The template slot may already be registered.',
+                ]);
+        }
+
+        return redirect()
+            ->route('fingerprints.index')
+            ->with(
+                'success',
+                'Fingerprint template registered successfully.'
+            );
+    }
+
+    /**
+     * Automatically save the fingerprint after receiving ENROLL_OK:<id>.
+     *
+     * The browser sends only the student ID and template ID.
+     * The device ID is resolved on the server and cannot be selected
+     * or overridden by the browser.
+     */
+    public function registerFromDevice(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'student_id' => [
+                'required',
+                'integer',
+                Rule::exists('students', 'id')
+                    ->where('enrollment_status', 'active'),
+            ],
+
+            'template_id' => [
+                'required',
+                'integer',
+                'min:1',
+                'max:200',
+            ],
+        ]);
+
+        $device = $this->getRegistrationDevice();
+
+        if (!$device) {
+            return response()->json([
+                'success' => false,
+                'message' =>
+                    'No active ESP32 registration device is configured. Check your active device record and ATTENDANCE_DEVICE_ID setting.',
+            ], 422);
+        }
+
+        $slotExists = FingerprintTemplate::where(
+            'device_id',
+            $device->device_id
+        )
+            ->where('template_id', $validated['template_id'])
+            ->exists();
+
+        if ($slotExists) {
+            return response()->json([
+                'success' => false,
+                'message' =>
+                    'This fingerprint template slot is already registered on the configured ESP32. Please enroll again to obtain another available slot.',
+            ], 409);
+        }
+
+        try {
+            $fingerprint = DB::transaction(function () use (
+                $validated,
+                $device
+            ) {
+                return FingerprintTemplate::create([
+                    'student_id' => $validated['student_id'],
+                    'device_id' => $device->device_id,
+                    'template_id' => $validated['template_id'],
+                    'status' => 'active',
+                    'registered_at' => now(),
+                    'deactivated_at' => null,
+                ]);
+            });
+
+            $this->writeAuditLog(
+                'create',
+                $fingerprint,
+                null,
+                $fingerprint->toArray(),
+                'Fingerprint automatically enrolled through ESP32 USB and linked to the selected student.'
             );
 
             $fingerprint->load('student');
 
             return response()->json([
                 'success' => true,
-                'message' => 'Fingerprint successfully registered and linked to the student.',
+                'message' =>
+                    'Fingerprint successfully enrolled and automatically saved.',
                 'data' => [
                     'fingerprint_id' => $fingerprint->id,
                     'student_id' => $fingerprint->student_id,
@@ -244,12 +328,13 @@ class FingerprintController extends Controller
                 ],
             ], 201);
 
-        } catch (\Illuminate\Database\QueryException $e) {
+        } catch (QueryException $e) {
             report($e);
 
             return response()->json([
                 'success' => false,
-                'message' => 'The fingerprint could not be saved. Please check whether this template ID is already registered.',
+                'message' =>
+                    'The fingerprint was enrolled on the sensor, but Laravel could not save its mapping. Check whether the template slot is already registered.',
             ], 500);
         }
     }
@@ -263,8 +348,7 @@ class FingerprintController extends Controller
             ->orderBy('first_name')
             ->get();
 
-        $devices = Device::orderBy('name')
-            ->get();
+        $devices = Device::orderBy('name')->get();
 
         return view('fingerprints.edit', compact(
             'fingerprint',
@@ -274,7 +358,7 @@ class FingerprintController extends Controller
     }
 
     /**
-     * Update a fingerprint mapping.
+     * Update fingerprint mapping.
      */
     public function update(
         Request $request,
@@ -299,7 +383,7 @@ class FingerprintController extends Controller
                 'required',
                 'integer',
                 'min:1',
-                'max:65535',
+                'max:200',
             ],
 
             'status' => [
@@ -327,15 +411,17 @@ class FingerprintController extends Controller
 
         $oldValues = $fingerprint->toArray();
 
-        $fingerprint->update([
-            'student_id' => $validated['student_id'],
-            'device_id' => $validated['device_id'],
-            'template_id' => $validated['template_id'],
-            'status' => $validated['status'],
-            'deactivated_at' => $validated['status'] === 'inactive'
-                ? ($fingerprint->deactivated_at ?? now())
-                : null,
-        ]);
+        DB::transaction(function () use ($fingerprint, $validated) {
+            $fingerprint->update([
+                'student_id' => $validated['student_id'],
+                'device_id' => $validated['device_id'],
+                'template_id' => $validated['template_id'],
+                'status' => $validated['status'],
+                'deactivated_at' => $validated['status'] === 'inactive'
+                    ? ($fingerprint->deactivated_at ?? now())
+                    : null,
+            ]);
+        });
 
         $this->writeAuditLog(
             'update',
@@ -351,7 +437,7 @@ class FingerprintController extends Controller
     }
 
     /**
-     * Deactivate a fingerprint mapping.
+     * Deactivate fingerprint mapping.
      */
     public function destroy(
         FingerprintTemplate $fingerprint
@@ -383,7 +469,7 @@ class FingerprintController extends Controller
     }
 
     /**
-     * Reactivate a fingerprint mapping.
+     * Reactivate fingerprint mapping.
      */
     public function activate(
         FingerprintTemplate $fingerprint
@@ -411,8 +497,7 @@ class FingerprintController extends Controller
 
         return redirect()
             ->route('fingerprints.index')
-            ->with('success', 'Fingerprint mapping activated successfully.'
-        );
+            ->with('success', 'Fingerprint mapping reactivated successfully.');
     }
 
     /**

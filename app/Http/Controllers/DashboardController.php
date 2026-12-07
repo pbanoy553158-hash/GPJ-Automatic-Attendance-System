@@ -14,8 +14,16 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
-        $today = Carbon::today();
-        $now = Carbon::now();
+        /*
+        |--------------------------------------------------------------------------
+        | Date and Time
+        |--------------------------------------------------------------------------
+        */
+
+        $today = Carbon::now('Asia/Manila')->startOfDay();
+        $now = Carbon::now('Asia/Manila');
+
+        $todayString = $today->toDateString();
 
         /*
         |--------------------------------------------------------------------------
@@ -23,10 +31,8 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $activeStudents = Student::where(
-            'enrollment_status',
-            'active'
-        )->count();
+        $activeStudents = Student::where('enrollment_status', 'active')
+            ->count();
 
         /*
         |--------------------------------------------------------------------------
@@ -34,31 +40,32 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $todayAttendance = Attendance::whereDate(
-            'attendance_date',
-            $today
-        );
+        $todayAttendance = Attendance::query()
+            ->whereDate('attendance_date', $todayString);
 
         $present = (clone $todayAttendance)
-            ->where('status', 'present')
+            ->whereRaw('LOWER(TRIM(status)) = ?', ['present'])
             ->count();
 
         $late = (clone $todayAttendance)
-            ->where('status', 'late')
+            ->whereRaw('LOWER(TRIM(status)) = ?', ['late'])
             ->count();
 
         $absent = (clone $todayAttendance)
-            ->where('status', 'absent')
+            ->whereRaw('LOWER(TRIM(status)) = ?', ['absent'])
             ->count();
 
         $excused = (clone $todayAttendance)
-            ->where('status', 'excused')
+            ->whereRaw('LOWER(TRIM(status)) = ?', ['excused'])
             ->count();
 
         $currentlyPresent = (clone $todayAttendance)
             ->whereNotNull('time_in')
             ->whereNull('time_out')
-            ->whereIn('status', ['present', 'late'])
+            ->whereRaw('LOWER(TRIM(status)) IN (?, ?)', [
+                'present',
+                'late',
+            ])
             ->count();
 
         $attendanceRate = $activeStudents > 0
@@ -71,15 +78,15 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $smsSent = SmsNotification::whereDate('created_at', $today)
+        $smsSent = SmsNotification::whereDate('created_at', $todayString)
             ->whereNotNull('sent_at')
             ->count();
 
-        $smsDelivered = SmsNotification::whereDate('created_at', $today)
+        $smsDelivered = SmsNotification::whereDate('created_at', $todayString)
             ->where('status', 'delivered')
             ->count();
 
-        $smsFailed = SmsNotification::whereDate('created_at', $today)
+        $smsFailed = SmsNotification::whereDate('created_at', $todayString)
             ->where('status', 'failed')
             ->count();
 
@@ -185,7 +192,7 @@ class DashboardController extends Controller
             'attendance_date',
             [
                 $startDate->toDateString(),
-                $today->toDateString(),
+                $todayString,
             ]
         )->get([
             'attendance_date',
@@ -209,17 +216,17 @@ class DashboardController extends Controller
 
             $dailyLabels[] = $date->format('M d');
 
-            $dailyPresent[] = $records
-                ->where('status', 'present')
-                ->count();
+            $dailyPresent[] = $records->filter(
+                fn ($row) => strtolower(trim($row->status)) === 'present'
+            )->count();
 
-            $dailyLate[] = $records
-                ->where('status', 'late')
-                ->count();
+            $dailyLate[] = $records->filter(
+                fn ($row) => strtolower(trim($row->status)) === 'late'
+            )->count();
 
-            $dailyAbsent[] = $records
-                ->where('status', 'absent')
-                ->count();
+            $dailyAbsent[] = $records->filter(
+                fn ($row) => strtolower(trim($row->status)) === 'absent'
+            )->count();
         }
 
         $attendanceChart = [
@@ -263,7 +270,7 @@ class DashboardController extends Controller
                 '=',
                 'students.id'
             )
-            ->whereDate('attendance.attendance_date', $today)
+            ->whereDate('attendance.attendance_date', $todayString)
             ->select(
                 DB::raw(
                     "COALESCE(students.course, 'Unassigned') as course"
@@ -307,18 +314,19 @@ class DashboardController extends Controller
             $dateKey = $date->toDateString();
 
             $records = $smsRows->filter(
-                fn ($row) => $row->created_at->toDateString() === $dateKey
+                fn ($row) => $row->created_at
+                    && $row->created_at
+                        ->timezone('Asia/Manila')
+                        ->toDateString() === $dateKey
             );
 
             $smsLabels[] = $date->format('M d');
 
-            $smsQueued[] = $records
-                ->whereIn('status', [
-                    'pending',
-                    'queued',
-                    'submitted',
-                ])
-                ->count();
+            $smsQueued[] = $records->whereIn('status', [
+                'pending',
+                'queued',
+                'submitted',
+            ])->count();
 
             $smsDeliveredChart[] = $records
                 ->where('status', 'delivered')
@@ -343,7 +351,7 @@ class DashboardController extends Controller
         */
 
         $recentAttendance = Attendance::with('student')
-            ->whereDate('attendance_date', $today)
+            ->whereDate('attendance_date', $todayString)
             ->latest('created_at')
             ->limit(8)
             ->get();
@@ -389,10 +397,13 @@ class DashboardController extends Controller
         */
 
         $currentlyPresentStudents = Attendance::with('student')
-            ->whereDate('attendance_date', $today)
+            ->whereDate('attendance_date', $todayString)
             ->whereNotNull('time_in')
             ->whereNull('time_out')
-            ->whereIn('status', ['present', 'late'])
+            ->whereRaw('LOWER(TRIM(status)) IN (?, ?)', [
+                'present',
+                'late',
+            ])
             ->latest('time_in')
             ->limit(6)
             ->get();

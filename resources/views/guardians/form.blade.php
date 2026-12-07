@@ -1,5 +1,4 @@
-
-@extends('layouts.app')
+ @extends('layouts.app')
 
 @section('title', isset($isEdit) && $isEdit ? 'Edit Guardian' : 'Add Guardian')
 @section('page-heading', isset($isEdit) && $isEdit ? 'Edit Guardian' : 'Add Guardian')
@@ -26,21 +25,34 @@
         return substr($digits, 0, 10);
     };
 
+    // Safely initialize guardian data.
+    $guardianExists = isset($guardian) && $guardian->exists;
+
     $selectedStudents = old(
         'student_ids',
-        $guardian->exists
+        $guardianExists
             ? $guardian->students->pluck('id')->all()
             : []
     );
 
-    $selectedStudents = array_map('strval', $selectedStudents);
+    $selectedStudents = array_map(
+        'strval',
+        (array) $selectedStudents
+    );
 
+    // Safely retrieve the relationship from the first linked student.
+    // This prevents errors when the guardian has no associated students.
     $relationshipValue = old(
         'relationship',
-        $guardian->exists
-            ? optional($guardian->students->first())->pivot->relationship
+        $guardianExists
+            ? data_get($guardian->students->first(), 'pivot.relationship', '')
             : ''
     );
+
+    $guardianFullName = old('full_name', $guardian->full_name ?? '');
+    $guardianEmail = old('email', $guardian->email ?? '');
+    $guardianContact = old('contact_number', $guardian->contact_number ?? '');
+    $guardianSecondaryContact = old('secondary_contact_number', $guardian->secondary_contact_number ?? '');
 @endphp
 
 <style>
@@ -50,7 +62,6 @@
         color: var(--bs-body-color);
     }
 
-    /* PAGE HERO */
     .guardian-hero {
         position: relative;
         overflow: hidden;
@@ -91,13 +102,11 @@
         margin: 0;
     }
 
-    /* BREADCRUMB */
     .guardian-breadcrumb {
         font-size: 12px;
         color: var(--bs-secondary-color);
     }
 
-    /* FORM CARDS */
     .guardian-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
@@ -157,7 +166,6 @@
         padding: 24px;
     }
 
-    /* FORM CONTROLS */
     .guardian-page .form-label {
         font-size: 13px;
         font-weight: 650;
@@ -205,7 +213,6 @@
         line-height: 1.5;
     }
 
-    /* NOTIFICATION OPTIONS */
     .guardian-option {
         height: 100%;
         border: 1px solid #dedede;
@@ -238,7 +245,6 @@
         border-color: #e87924;
     }
 
-    /* STUDENT SELECTION */
     .student-choice {
         display: flex;
         gap: 12px;
@@ -271,7 +277,6 @@
         box-shadow: 0 0 0 3px rgba(232,121,36,.10);
     }
 
-    /* VALIDATION */
     .guardian-page .alert {
         font-size: 13px;
     }
@@ -280,7 +285,6 @@
         line-height: 1.7;
     }
 
-    /* FORM ACTIONS */
     .guardian-form-actions {
         display: flex;
         justify-content: flex-end;
@@ -479,7 +483,7 @@
                             name="full_name"
                             class="form-control"
                             placeholder="Enter complete name"
-                            value="{{ old('full_name', $guardian->full_name) }}"
+                            value="{{ $guardianFullName }}"
                             maxlength="255"
                             required
                         >
@@ -496,7 +500,7 @@
                             name="email"
                             class="form-control"
                             placeholder="example@email.com"
-                            value="{{ old('email', $guardian->email) }}"
+                            value="{{ $guardianEmail }}"
                             maxlength="255"
                         >
                     </div>
@@ -519,7 +523,7 @@
                                 id="primaryContact"
                                 class="form-control"
                                 placeholder="9XXXXXXXXX"
-                                value="{{ $normalizePhone(old('contact_number', $guardian->contact_number)) }}"
+                                value="{{ $normalizePhone($guardianContact) }}"
                                 inputmode="numeric"
                                 pattern="9[0-9]{9}"
                                 minlength="10"
@@ -554,7 +558,7 @@
                                 id="secondaryContact"
                                 class="form-control"
                                 placeholder="9XXXXXXXXX"
-                                value="{{ $normalizePhone(old('secondary_contact_number', $guardian->secondary_contact_number)) }}"
+                                value="{{ $normalizePhone($guardianSecondaryContact) }}"
                                 inputmode="numeric"
                                 pattern="9[0-9]{9}"
                                 minlength="10"
@@ -607,7 +611,7 @@
                                 name="sms_consent"
                                 value="1"
                                 class="form-check-input mt-1"
-                                @checked((bool) old('sms_consent', $guardian->sms_consent))
+                                @checked((bool) old('sms_consent', $guardian->sms_consent ?? false))
                             >
 
                             <span>
@@ -632,7 +636,7 @@
                                 name="phone_verified"
                                 value="1"
                                 class="form-check-input mt-1"
-                                @checked((bool) old('phone_verified', $guardian->phone_verified))
+                                @checked((bool) old('phone_verified', $guardian->phone_verified ?? false))
                             >
 
                             <span>
@@ -657,10 +661,7 @@
                                 name="is_active"
                                 value="1"
                                 class="form-check-input mt-1"
-                                @checked((bool) old(
-                                    'is_active',
-                                    $guardian->exists ? $guardian->is_active : true
-                                ))
+                                @checked((bool) old('is_active', $guardianExists ? $guardian->is_active : true))
                             >
 
                             <span>
@@ -710,7 +711,7 @@
 
             <div class="guardian-card-body">
 
-                @if($students->isNotEmpty())
+                @if(isset($students) && $students->isNotEmpty())
 
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
 
@@ -905,7 +906,7 @@
 
             </div>
 
-            {{-- FORM ACTIONS INSIDE THE CARD --}}
+            {{-- FORM ACTIONS --}}
             <div class="guardian-form-actions">
 
                 <a
@@ -988,12 +989,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function updateSelection() {
 
-        const selected = Array.from(checkboxes)
+        const total = Array.from(checkboxes)
             .filter(function (checkbox) {
                 return checkbox.checked;
-            });
-
-        const total = selected.length;
+            }).length;
 
         if (selectedCount) {
             selectedCount.textContent = total;

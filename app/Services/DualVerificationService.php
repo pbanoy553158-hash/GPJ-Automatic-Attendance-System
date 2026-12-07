@@ -9,6 +9,7 @@ use App\Models\RfidCard;
 use App\Models\Student;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class DualVerificationService
 {
@@ -17,6 +18,7 @@ class DualVerificationService
         string $eventId,
         string $rfidUid,
         int $fingerprintTemplateId,
+        string $classroomNumber,
         ?int $confidence = null
     ): array {
         return DB::transaction(function () use (
@@ -24,23 +26,32 @@ class DualVerificationService
             $eventId,
             $rfidUid,
             $fingerprintTemplateId,
+            $classroomNumber,
             $confidence
         ) {
+            // Normalize incoming hardware values.
             $rfidUid = strtoupper(
-                preg_replace('/[^A-F0-9]/i', '', $rfidUid)
+                preg_replace('/[^A-F0-9]/i', '', trim($rfidUid))
             );
 
-            $existingLog = AttendanceLog::where('event_id', $eventId)->first();
+            $classroomNumber = trim($classroomNumber);
+
+            // Check whether this hardware event was already processed.
+            $existingLog = AttendanceLog::query()
+                ->where('event_id', $eventId)
+                ->first();
 
             if ($existingLog) {
                 return $this->duplicateResponse($existingLog, $eventId);
             }
 
+            // Find the active RFID card.
             $card = RfidCard::with('student')
                 ->where('uid', $rfidUid)
                 ->where('status', 'active')
                 ->first();
 
+            // Find the active fingerprint registered to this device.
             $fingerprint = FingerprintTemplate::with('student')
                 ->where('device_id', $device->device_id)
                 ->where('template_id', $fingerprintTemplateId)
@@ -51,39 +62,37 @@ class DualVerificationService
             $fingerprintVerified = $fingerprint !== null;
 
             $student = null;
-            $result = 'rejected';
-            $message = 'Verification failed.';
+            $identityVerified = false;
 
             if (!$rfidVerified && !$fingerprintVerified) {
-                $message = 'RFID card and fingerprint were not registered.';
+                $message = 'RFID card and fingerprint were not registered or are inactive.';
             } elseif (!$rfidVerified) {
                 $message = 'RFID card is not registered or is inactive.';
             } elseif (!$fingerprintVerified) {
                 $message = 'Fingerprint is not registered on this device or is inactive.';
-            } elseif ($card->student_id !== $fingerprint->student_id) {
-                $message = 'RFID and fingerprint belong to different students.';
+            } elseif ((int) $card->student_id !== (int) $fingerprint->student_id) {
+                $message = 'RFID card and fingerprint belong to different students.';
             } else {
-                $student = Student::whereKey($card->student_id)
+                $student = Student::query()
+                    ->whereKey($card->student_id)
                     ->where('enrollment_status', 'active')
                     ->first();
 
                 if (!$student) {
                     $message = 'Student is not currently active.';
                 } else {
-                    $result = 'verified';
+                    $identityVerified = true;
                     $message = 'RFID and fingerprint successfully matched.';
                 }
             }
 
-            $activeSession = Cache::get('attendance.active_session');
-            $selectedScheduleId = is_array($activeSession)
-                ? ($activeSession['schedule_id'] ?? null)
+            $studentData = $student
+                ? $this->studentData($student)
                 : null;
 
-            if ($student && !$selectedScheduleId) {
-                $result = 'rejected';
-                $message = 'Attendance is not currently started. Please ask the administrator to start attendance.';
-            }
+            // Reserve the event ID so the same device event cannot
+            // create another attendance transaction.
+            $now = now('Asia/Manila');
 
             $inserted = DB::table('attendance_logs')->insertOrIgnore([
                 'student_id' => $student?->id
@@ -92,35 +101,66 @@ class DualVerificationService
                 'device_id' => $device->id,
                 'event_id' => $eventId,
                 'event_type' => 'dual_verification',
+
                 'rfid_uid' => $rfidUid,
                 'fingerprint_template_id' => $fingerprintTemplateId,
+
                 'rfid_verified' => $rfidVerified,
                 'fingerprint_verified' => $fingerprintVerified,
-                'result' => $result,
+
+                'result' => $identityVerified ? 'verified' : 'rejected',
                 'message' => $message,
+
                 'metadata' => json_encode([
                     'confidence' => $confidence,
+                    'identity_verified' => $identityVerified,
+
                     'rfid_student_id' => $card?->student_id,
                     'fingerprint_student_id' => $fingerprint?->student_id,
+
+                    'student' => $studentData,
+                    'classroom_number' => $classroomNumber,
+
+                    'schedule_id' => null,
+                    'schedule' => null,
+
                     'attendance_recorded' => false,
                     'action' => 'rejected',
-                ]),
-                'event_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
+                    'attendance' => null,
+
+                    'classroom_automation' => null,
+                ], JSON_THROW_ON_ERROR),
+
+                'event_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
             ]);
 
+            // Another request may have inserted the same event ID
+            // between our initial lookup and insert.
             if (!$inserted) {
-                $existingLog = AttendanceLog::where('event_id', $eventId)->first();
+                $existingLog = AttendanceLog::query()
+                    ->where('event_id', $eventId)
+                    ->first();
 
                 if ($existingLog) {
-                    return $this->duplicateResponse($existingLog, $eventId);
+                    return $this->duplicateResponse(
+                        $existingLog,
+                        $eventId
+                    );
                 }
+
+                throw new \RuntimeException(
+                    'Unable to reserve the attendance event ID.'
+                );
             }
 
-            $log = AttendanceLog::where('event_id', $eventId)->firstOrFail();
+            $log = AttendanceLog::query()
+                ->where('event_id', $eventId)
+                ->firstOrFail();
 
-            if (!$student || $result !== 'verified') {
+            // Stop here when the two identities do not match.
+            if (!$identityVerified || !$student) {
                 return [
                     'success' => false,
                     'verified' => false,
@@ -129,82 +169,189 @@ class DualVerificationService
                     'action' => 'rejected',
                     'message' => $message,
                     'event_id' => $eventId,
+                    'classroom_number' => $classroomNumber,
                     'student' => null,
+                    'schedule' => null,
                     'attendance' => null,
                     'classroom_automation' => null,
                 ];
             }
 
-            $attendanceResult = app(AttendanceProcessingService::class)->process(
-                $student,
-                $device,
-                $eventId,
-                $rfidUid,
-                $fingerprintTemplateId,
-                (int) $selectedScheduleId
+            /*
+             * Both identities match.
+             *
+             * AttendanceProcessingService handles:
+             * - Active attendance sessions
+             * - Classroom and schedule matching
+             * - School-day validation
+             * - Attendance time restrictions
+             * - Present and late status
+             * - Time-in and time-out processing
+             */
+            $attendanceResult = app(AttendanceProcessingService::class)
+                ->process(
+                    $student,
+                    $device,
+                    $eventId,
+                    $rfidUid,
+                    $fingerprintTemplateId,
+                    $classroomNumber
+                );
+
+            $action = $attendanceResult['action'] ?? 'rejected';
+
+            $attendance = $attendanceResult['attendance'] ?? null;
+            $schedule = $attendanceResult['schedule'] ?? null;
+
+            $attendanceRecorded = (bool) (
+                $attendanceResult['attendance_recorded'] ?? false
             );
 
-            $studentData = [
-                'id' => $student->id,
-                'student_id' => $student->student_id,
-                'name' => $student->full_name,
-                'course' => $student->course,
-                'year_level' => $student->year_level,
-                'section' => $student->section,
-            ];
+            $scheduleId = $attendanceResult['schedule_id']
+                ?? (is_array($attendance)
+                    ? ($attendance['schedule_id'] ?? null)
+                    : null);
 
+            $attendanceMessage = $attendanceResult['message']
+                ?? 'Identity verified.';
+
+            // Store the complete verification and attendance result.
             $metadata = [
                 'confidence' => $confidence,
+
+                'identity_verified' => true,
+
                 'rfid_student_id' => $card->student_id,
                 'fingerprint_student_id' => $fingerprint->student_id,
+
                 'student' => $studentData,
-                'schedule_id' => $selectedScheduleId,
-                'attendance_recorded' => $attendanceResult['attendance_recorded'],
-                'action' => $attendanceResult['action'],
-                'attendance' => $attendanceResult['attendance'],
-                'classroom_automation' => $attendanceResult['classroom_automation'],
+                'classroom_number' => $classroomNumber,
+
+                'schedule_id' => $scheduleId,
+                'schedule' => $schedule,
+
+                'attendance_recorded' => $attendanceRecorded,
+                'action' => $action,
+                'attendance' => $attendance,
+
+                'classroom_automation' =>
+                    $attendanceResult['classroom_automation'] ?? null,
             ];
 
+            /*
+             * "verified" means the RFID and fingerprint belong
+             * to the same active student.
+             *
+             * "attendance_recorded" separately indicates whether
+             * the attendance processor actually recorded attendance.
+             */
             $log->update([
-                'result' => $attendanceResult['success'] ? 'verified' : 'rejected',
-                'message' => $attendanceResult['message'],
+                'result' => 'verified',
+                'message' => $attendanceMessage,
                 'metadata' => $metadata,
             ]);
 
             return [
-                'success' => $attendanceResult['success'],
-                'verified' => $attendanceResult['success'],
+                'success' => (bool) (
+                    $attendanceResult['success'] ?? false
+                ),
+
+                'verified' => true,
                 'duplicate' => false,
-                'attendance_recorded' => $attendanceResult['attendance_recorded'],
-                'action' => $attendanceResult['action'],
-                'message' => $attendanceResult['message'],
+
+                'attendance_recorded' => $attendanceRecorded,
+
+                'action' => $action,
+                'message' => $attendanceMessage,
+
                 'event_id' => $eventId,
+                'classroom_number' => $classroomNumber,
+
                 'student' => $studentData,
-                'attendance' => $attendanceResult['attendance'],
-                'classroom_automation' => $attendanceResult['classroom_automation'],
+                'schedule' => $schedule,
+                'attendance' => $attendance,
+
+                'classroom_automation' =>
+                    $attendanceResult['classroom_automation'] ?? null,
             ];
         }, 3);
     }
 
-    private function duplicateResponse(AttendanceLog $log, string $eventId): array
+    /**
+     * Return student information for the ESP32 and monitoring page.
+     */
+    private function studentData(Student $student): array
+    {
+        $name = $student->full_name ?: trim(
+            implode(' ', array_filter([
+                $student->first_name ?? null,
+                $student->middle_name ?? null,
+                $student->last_name ?? null,
+            ]))
+        );
+
+        return [
+            'id' => $student->id,
+            'student_id' => $student->student_id,
+            'name' => $name,
+            'course' => $student->course,
+            'year_level' => $student->year_level,
+        ];
+    }
+
+    /**
+     * Decode attendance log metadata safely.
+     */
+    private function getMetadata(AttendanceLog $log): array
     {
         $metadata = $log->metadata ?? [];
 
         if (is_string($metadata)) {
-            $metadata = json_decode($metadata, true) ?: [];
+            $metadata = json_decode($metadata, true) ?? [];
         }
 
+        return is_array($metadata) ? $metadata : [];
+    }
+
+    /**
+     * Return the original result when an event has already been processed.
+     */
+    private function duplicateResponse(
+        AttendanceLog $existingLog,
+        string $eventId
+    ): array {
+        $metadata = $this->getMetadata($existingLog);
+
+        $identityVerified = (bool) (
+            $metadata['identity_verified']
+            ?? ($existingLog->result === 'verified')
+        );
+
+        $attendanceRecorded = (bool) (
+            $metadata['attendance_recorded'] ?? false
+        );
+
         return [
-            'success' => $log->result === 'verified',
-            'verified' => $log->result === 'verified',
+            'success' => false,
+            'verified' => $identityVerified,
             'duplicate' => true,
-            'attendance_recorded' => (bool) ($metadata['attendance_recorded'] ?? false),
-            'action' => $metadata['action'] ?? 'duplicate',
+
+            'attendance_recorded' => $attendanceRecorded,
+
+            'action' => 'duplicate',
             'message' => 'This device event has already been processed.',
+
             'event_id' => $eventId,
+
+            'classroom_number' =>
+                $metadata['classroom_number'] ?? null,
+
             'student' => $metadata['student'] ?? null,
+            'schedule' => $metadata['schedule'] ?? null,
             'attendance' => $metadata['attendance'] ?? null,
-            'classroom_automation' => $metadata['classroom_automation'] ?? null,
+
+            'classroom_automation' =>
+                $metadata['classroom_automation'] ?? null,
         ];
     }
 }

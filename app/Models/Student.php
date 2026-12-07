@@ -4,11 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Student extends Model
 {
-    use HasFactory, SoftDeletes;
+    use SoftDeletes;
 
     protected $fillable = [
         'student_id',
@@ -17,12 +18,11 @@ class Student extends Model
         'last_name',
         'gender',
         'date_of_birth',
-        'course',
-        'year_level',
-        'section',
         'email',
         'contact_number',
         'photo_path',
+        'course',
+        'year_level',
         'enrollment_status',
         'registration_date',
     ];
@@ -35,94 +35,43 @@ class Student extends Model
         ];
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Guardian Relationship
-    |--------------------------------------------------------------------------
-    */
-
-    public function guardians()
+    public function schedules(): BelongsToMany
     {
         return $this->belongsToMany(
-            Guardian::class,
-            'student_guardian',
-            'student_id',
-            'guardian_id'
-        )
-        ->withPivot([
-            'relationship',
-            'is_primary',
-        ])
-        ->withTimestamps();
+            Schedule::class,
+            'schedule_student'
+        )->withTimestamps();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | RFID Relationship
-    |--------------------------------------------------------------------------
-    */
-
-    public function rfidCards()
-    {
-        return $this->hasMany(RfidCard::class);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Fingerprint Relationship
-    |--------------------------------------------------------------------------
-    */
-
-    public function fingerprintTemplates()
-    {
-        return $this->hasMany(FingerprintTemplate::class);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Attendance Relationship
-    |--------------------------------------------------------------------------
-    */
-
-    public function attendance()
+    public function attendance(): HasMany
     {
         return $this->hasMany(Attendance::class);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Approved Absences Relationship
-    |--------------------------------------------------------------------------
-    */
-
-    public function approvedAbsences()
+    public function guardians(): BelongsToMany
     {
-        return $this->hasMany(ApprovedAbsence::class);
+        return $this->belongsToMany(
+            Guardian::class,
+            'guardian_student'
+        )->withTimestamps();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Attendance Logs Relationship
-    |--------------------------------------------------------------------------
-    */
-
-    public function attendanceLogs()
+    public function rfidCards(): HasMany
     {
-        return $this->hasMany(AttendanceLog::class);
+        return $this->hasMany(RfidCard::class);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Full Name Accessor
-    |--------------------------------------------------------------------------
-    */
+    public function fingerprintTemplates(): HasMany
+    {
+        return $this->hasMany(FingerprintTemplate::class);
+    }
 
     public function getFullNameAttribute(): string
     {
-        return trim(
-            $this->first_name . ' ' .
-            ($this->middle_name ? $this->middle_name . ' ' : '') .
-            $this->last_name
-        );
+        return trim(implode(' ', array_filter([
+            $this->first_name,
+            $this->middle_name,
+            $this->last_name,
+        ])));
     }
 }
