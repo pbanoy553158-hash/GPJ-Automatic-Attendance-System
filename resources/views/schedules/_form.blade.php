@@ -1,4 +1,3 @@
-
 @php
     /*
     |--------------------------------------------------------------------------
@@ -29,8 +28,13 @@
     $selectedAcademicYear = old('academic_year', $schedule->academic_year ?? '');
     $selectedSemester = old('semester', $schedule->semester ?? '');
 
+    /*
+     * IMPORTANT:
+     * The controller uses student_ids, so the form must use
+     * student_ids consistently.
+     */
     $selectedStudentIds = collect(old(
-        'students',
+        'student_ids',
         isset($schedule) && $schedule->exists
             ? $schedule->students()->pluck('students.id')->all()
             : []
@@ -80,14 +84,6 @@
     $yearLevelOptions = $yearLevelOptions->sort()->values();
     $academicYearOptions = $academicYearOptions->sort()->values();
     $semesterOptions = $semesterOptions->values();
-
-    $editing = isset($schedule) && $schedule->exists;
-
-    /*
-    |--------------------------------------------------------------------------
-    | Time Formatter
-    |--------------------------------------------------------------------------
-    */
 
     $formatTime = function ($value, $default) {
         return empty($value) ? $default : substr((string) $value, 0, 5);
@@ -399,7 +395,7 @@
                                     <input
                                         type="checkbox"
                                         class="student-checkbox"
-                                        name="students[]"
+                                        name="student_ids[]"
                                         value="{{ $student->id }}"
                                         @checked(in_array((string) $student->id, $selectedStudentIds, true))
                                     >
@@ -473,7 +469,11 @@
                             Only the students checked above will be assigned to this schedule and included in its attendance roster.
                         </div>
 
-                        @error('students')
+                        @error('student_ids')
+                            <div class="text-danger small mt-2">{{ $message }}</div>
+                        @enderror
+
+                        @error('student_ids.*')
                             <div class="text-danger small mt-2">{{ $message }}</div>
                         @enderror
 
@@ -712,656 +712,667 @@
 
 <style>
     .schedule-page {
-        max-width:1200px;
-        margin:0 auto;
-        color:var(--bs-body-color);
+        max-width: 1200px;
+        margin: 0 auto;
+        color: var(--bs-body-color);
     }
 
     .schedule-card {
-        background:var(--bs-body-bg);
-        border:1px solid #ececec;
-        border-radius:16px;
-        margin-bottom:22px;
-        overflow:visible;
-        box-shadow:0 3px 14px rgba(0,0,0,.035);
+        background: var(--bs-body-bg);
+        border: 1px solid #ececec;
+        border-radius: 16px;
+        margin-bottom: 22px;
+        overflow: visible;
+        box-shadow: 0 3px 14px rgba(0,0,0,.035);
     }
 
     .schedule-card-header {
-        padding:20px 22px;
-        border-bottom:1px solid #eee;
-        display:flex;
-        align-items:center;
-        gap:13px;
+        padding: 20px 22px;
+        border-bottom: 1px solid #eee;
+        display: flex;
+        align-items: center;
+        gap: 13px;
     }
 
     .schedule-icon {
-        width:42px;
-        height:42px;
-        border-radius:12px;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        font-size:19px;
-        flex-shrink:0;
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 19px;
+        flex-shrink: 0;
     }
 
-    .schedule-icon.orange { background:rgba(232,121,36,.10); color:#e87924; }
-    .schedule-icon.green { background:rgba(25,135,84,.10); color:#198754; }
-    .schedule-icon.gray { background:rgba(108,117,125,.10); color:#6c757d; }
+    .schedule-icon.orange {
+        background: rgba(232,121,36,.10);
+        color: #e87924;
+    }
+
+    .schedule-icon.green {
+        background: rgba(25,135,84,.10);
+        color: #198754;
+    }
+
+    .schedule-icon.gray {
+        background: rgba(108,117,125,.10);
+        color: #6c757d;
+    }
 
     .schedule-card-title {
-        font-size:15px;
-        font-weight:700;
-        margin-bottom:4px;
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 4px;
     }
 
     .schedule-card-subtitle {
-        font-size:13px;
-        color:var(--bs-secondary-color);
-        margin:0;
+        font-size: 13px;
+        color: var(--bs-secondary-color);
+        margin: 0;
     }
 
     .schedule-card-body {
-        padding:24px;
+        padding: 24px;
     }
 
     .schedule-page .form-label {
-        font-size:13px;
-        font-weight:650;
-        margin-bottom:7px;
-        color:var(--bs-secondary-color);
+        font-size: 13px;
+        font-weight: 650;
+        margin-bottom: 7px;
+        color: var(--bs-secondary-color);
     }
 
     .schedule-page .form-control,
     .schedule-page .form-select {
-        height:42px;
-        min-height:42px;
-        border-radius:9px;
-        font-size:13px;
-        border-color:#dedede;
-        box-shadow:none;
+        height: 42px;
+        min-height: 42px;
+        border-radius: 9px;
+        font-size: 13px;
+        border-color: #dedede;
+        box-shadow: none;
     }
 
     .schedule-page .form-control:focus,
     .schedule-page .form-select:focus {
-        border-color:#e87924;
-        box-shadow:0 0 0 3px rgba(232,121,36,.10);
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232,121,36,.10);
     }
 
     .schedule-hint {
-        color:var(--bs-secondary-color);
-        font-size:12px;
-        margin-top:6px;
-        line-height:1.5;
+        color: var(--bs-secondary-color);
+        font-size: 12px;
+        margin-top: 6px;
+        line-height: 1.5;
     }
 
     /* STUDENT ASSIGNMENT */
 
     .student-assignment-panel {
-        border:1px solid #e9e9e9;
-        border-radius:15px;
-        overflow:hidden;
-        background:var(--bs-body-bg);
+        border: 1px solid #e9e9e9;
+        border-radius: 15px;
+        overflow: hidden;
+        background: var(--bs-body-bg);
     }
 
     .student-assignment-heading {
-        padding:18px 20px;
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:12px;
-        flex-wrap:wrap;
-        border-bottom:1px solid #eee;
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #eee;
     }
 
     .student-assignment-heading-left {
-        display:flex;
-        align-items:center;
-        gap:12px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
     }
 
     .student-assignment-icon {
-        width:42px;
-        height:42px;
-        border-radius:12px;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        background:#fff1e5;
-        color:#e87924;
-        font-size:19px;
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fff1e5;
+        color: #e87924;
+        font-size: 19px;
     }
 
     .student-assignment-title {
-        font-size:14px;
-        font-weight:750;
-        margin:0 0 3px;
+        font-size: 14px;
+        font-weight: 750;
+        margin: 0 0 3px;
     }
 
     .student-assignment-subtitle {
-        font-size:12px;
-        color:#888;
-        margin:0;
+        font-size: 12px;
+        color: #888;
+        margin: 0;
     }
 
     .student-selected-counter {
-        background:#fff1e5;
-        color:#d96b18;
-        border:1px solid #f4ddca;
-        border-radius:30px;
-        padding:7px 13px;
-        font-size:12px;
-        font-weight:750;
-        white-space:nowrap;
+        background: #fff1e5;
+        color: #d96b18;
+        border: 1px solid #f4ddca;
+        border-radius: 30px;
+        padding: 7px 13px;
+        font-size: 12px;
+        font-weight: 750;
+        white-space: nowrap;
     }
 
     .student-assignment-info {
-        display:flex;
-        align-items:flex-start;
-        gap:9px;
-        margin:16px 18px 0;
-        padding:12px 14px;
-        background:#f7f9fc;
-        border:1px solid #e9edf3;
-        border-radius:10px;
-        color:#596579;
-        font-size:12px;
-        line-height:1.5;
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        margin: 16px 18px 0;
+        padding: 12px 14px;
+        background: #f7f9fc;
+        border: 1px solid #e9edf3;
+        border-radius: 10px;
+        color: #596579;
+        font-size: 12px;
+        line-height: 1.5;
     }
 
     .student-assignment-info i {
-        color:#e87924;
-        font-size:15px;
-        margin-top:1px;
+        color: #e87924;
+        font-size: 15px;
+        margin-top: 1px;
     }
 
     .student-toolbar {
-        padding:16px 18px 12px;
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:12px;
-        flex-wrap:wrap;
+        padding: 16px 18px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
     }
 
     .student-search-wrapper {
-        position:relative;
-        flex:1;
-        min-width:240px;
+        position: relative;
+        flex: 1;
+        min-width: 240px;
     }
 
     .student-search-wrapper > i {
-        position:absolute;
-        left:13px;
-        top:50%;
-        transform:translateY(-50%);
-        color:#999;
-        z-index:1;
+        position: absolute;
+        left: 13px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #999;
+        z-index: 1;
     }
 
     .student-search {
-        padding-left:38px;
-        padding-right:38px;
-        background:var(--bs-body-bg);
+        padding-left: 38px;
+        padding-right: 38px;
+        background: var(--bs-body-bg);
     }
 
     .student-search-clear {
-        position:absolute;
-        right:10px;
-        top:50%;
-        transform:translateY(-50%);
-        border:0;
-        background:transparent;
-        color:#999;
-        font-size:15px;
-        display:none;
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 0;
+        background: transparent;
+        color: #999;
+        font-size: 15px;
+        display: none;
     }
 
     .student-toolbar-actions {
-        display:flex;
-        gap:8px;
-        flex-wrap:wrap;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
     }
 
     .student-action-btn {
-        height:38px;
-        padding:0 12px;
-        border:1px solid #e6e6e6;
-        border-radius:8px;
-        background:var(--bs-body-bg);
-        color:#4d596b;
-        font-size:12px;
-        font-weight:650;
-        transition:.15s;
+        height: 38px;
+        padding: 0 12px;
+        border: 1px solid #e6e6e6;
+        border-radius: 8px;
+        background: var(--bs-body-bg);
+        color: #4d596b;
+        font-size: 12px;
+        font-weight: 650;
+        transition: .15s;
     }
 
     .student-action-btn:hover {
-        border-color:#e87924;
-        color:#d96b18;
-        background:#fffaf5;
+        border-color: #e87924;
+        color: #d96b18;
+        background: #fffaf5;
     }
 
     .student-action-btn.clear:hover {
-        border-color:#dc3545;
-        color:#dc3545;
-        background:#fff5f5;
+        border-color: #dc3545;
+        color: #dc3545;
+        background: #fff5f5;
     }
 
     .student-filter-summary {
-        padding:0 19px 12px;
-        display:flex;
-        align-items:center;
-        gap:20px;
-        flex-wrap:wrap;
+        padding: 0 19px 12px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        flex-wrap: wrap;
     }
 
     .student-filter-summary > div {
-        display:flex;
-        align-items:center;
-        gap:6px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
     }
 
     .student-filter-label {
-        color:#999;
-        font-size:11px;
+        color: #999;
+        font-size: 11px;
     }
 
     .student-filter-summary strong {
-        color:#344054;
-        font-size:12px;
+        color: #344054;
+        font-size: 12px;
     }
 
     .student-list-container {
-        max-height:420px;
-        overflow-y:auto;
-        padding:0 18px 15px;
-        display:grid;
-        grid-template-columns:repeat(2,minmax(0,1fr));
-        gap:9px;
+        max-height: 420px;
+        overflow-y: auto;
+        padding: 0 18px 15px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
     }
 
     .student-option {
-        min-width:0;
-        position:relative;
-        display:flex;
-        align-items:center;
-        gap:11px;
-        padding:12px;
-        border:1px solid #e9e9e9;
-        border-radius:11px;
-        cursor:pointer;
-        transition:.15s ease;
-        background:var(--bs-body-bg);
+        min-width: 0;
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 12px;
+        border: 1px solid #e9e9e9;
+        border-radius: 11px;
+        cursor: pointer;
+        transition: .15s ease;
+        background: var(--bs-body-bg);
     }
 
     .student-option:hover {
-        border-color:#efbd98;
-        background:#fffaf6;
+        border-color: #efbd98;
+        background: #fffaf6;
     }
 
     .student-option.selected {
-        border-color:#e87924;
-        background:#fff8f1;
+        border-color: #e87924;
+        background: #fff8f1;
     }
 
     .student-option.hidden {
-        display:none !important;
+        display: none !important;
     }
 
     .student-option input[type="checkbox"] {
-        position:absolute;
-        opacity:0;
-        pointer-events:none;
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
     }
 
     .student-option-check {
-        width:19px;
-        height:19px;
-        border:1.5px solid #c9cdd3;
-        border-radius:5px;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        flex-shrink:0;
-        color:#fff;
-        font-size:12px;
-        background:#fff;
+        width: 19px;
+        height: 19px;
+        border: 1.5px solid #c9cdd3;
+        border-radius: 5px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        color: #fff;
+        font-size: 12px;
+        background: #fff;
     }
 
     .student-option.selected .student-option-check {
-        border-color:#e87924;
-        background:#e87924;
+        border-color: #e87924;
+        background: #e87924;
     }
 
     .student-avatar {
-        width:39px;
-        height:39px;
-        border-radius:11px;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        flex-shrink:0;
-        background:#fff0e3;
-        color:#d96b18;
-        font-size:12px;
-        font-weight:800;
+        width: 39px;
+        height: 39px;
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: #fff0e3;
+        color: #d96b18;
+        font-size: 12px;
+        font-weight: 800;
     }
 
     .student-option-details {
-        min-width:0;
-        display:flex;
-        flex-direction:column;
-        gap:3px;
-        flex:1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        flex: 1;
     }
 
     .student-option-name {
-        font-size:12px;
-        font-weight:750;
-        color:#303b4c;
-        overflow:hidden;
-        text-overflow:ellipsis;
-        white-space:nowrap;
+        font-size: 12px;
+        font-weight: 750;
+        color: #303b4c;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .student-option-meta {
-        color:#777;
-        font-size:11px;
+        color: #777;
+        font-size: 11px;
     }
 
     .student-option-course {
-        color:#999;
-        font-size:10px;
-        overflow:hidden;
-        text-overflow:ellipsis;
-        white-space:nowrap;
+        color: #999;
+        font-size: 10px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .student-option-selected {
-        display:none;
-        color:#198754;
-        font-size:10px;
-        font-weight:700;
-        white-space:nowrap;
+        display: none;
+        color: #198754;
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
     }
 
     .student-option.selected .student-option-selected {
-        display:inline-flex;
-        align-items:center;
-        gap:4px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
     }
 
     .student-empty-state {
-        grid-column:1/-1;
-        min-height:160px;
-        display:flex;
-        flex-direction:column;
-        align-items:center;
-        justify-content:center;
-        gap:7px;
-        color:#999;
-        text-align:center;
-        padding:25px;
+        grid-column: 1 / -1;
+        min-height: 160px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        color: #999;
+        text-align: center;
+        padding: 25px;
     }
 
     .student-empty-state > i {
-        font-size:30px;
-        color:#c4c4c4;
+        font-size: 30px;
+        color: #c4c4c4;
     }
 
     .student-empty-state strong {
-        color:#4c5666;
-        font-size:13px;
+        color: #4c5666;
+        font-size: 13px;
     }
 
     .student-empty-state span {
-        font-size:12px;
+        font-size: 12px;
     }
 
     .selected-students-section {
-        border-top:1px solid #eee;
-        padding:15px 18px 18px;
-        background:#fcfcfc;
+        border-top: 1px solid #eee;
+        padding: 15px 18px 18px;
+        background: #fcfcfc;
     }
 
     .selected-students-heading {
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:10px;
-        margin-bottom:10px;
-        flex-wrap:wrap;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
     }
 
     .selected-students-heading strong {
-        font-size:12px;
-        color:#344054;
+        font-size: 12px;
+        color: #344054;
     }
 
     .selected-students-heading span {
-        color:#999;
-        font-size:11px;
+        color: #999;
+        font-size: 11px;
     }
 
     .selected-students-list {
-        display:flex;
-        flex-wrap:wrap;
-        gap:7px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
     }
 
     .selected-student-chip {
-        display:inline-flex;
-        align-items:center;
-        gap:7px;
-        max-width:100%;
-        padding:6px 10px;
-        background:#fff1e5;
-        border:1px solid #f2dcc9;
-        border-radius:30px;
-        color:#a95413;
-        font-size:11px;
-        font-weight:650;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        max-width: 100%;
+        padding: 6px 10px;
+        background: #fff1e5;
+        border: 1px solid #f2dcc9;
+        border-radius: 30px;
+        color: #a95413;
+        font-size: 11px;
+        font-weight: 650;
     }
 
     .selected-student-chip span {
-        overflow:hidden;
-        text-overflow:ellipsis;
-        white-space:nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .selected-empty {
-        color:#aaa;
-        font-size:12px;
+        color: #aaa;
+        font-size: 12px;
     }
 
     /* SCHOOL DAYS */
 
     .school-days-container {
-        border:1px solid #e9e9e9;
-        border-radius:13px;
-        padding:18px;
-        background:var(--bs-body-bg);
+        border: 1px solid #e9e9e9;
+        border-radius: 13px;
+        padding: 18px;
+        background: var(--bs-body-bg);
     }
 
     .school-days-heading {
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:12px;
-        margin-bottom:16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
     }
 
     .school-days-heading strong {
-        font-size:13px;
-        font-weight:750;
+        font-size: 13px;
+        font-weight: 750;
     }
 
     .school-days-clear {
-        border:0;
-        background:transparent;
-        color:#e87924;
-        font-size:12px;
-        font-weight:650;
-        cursor:pointer;
+        border: 0;
+        background: transparent;
+        color: #e87924;
+        font-size: 12px;
+        font-weight: 650;
+        cursor: pointer;
     }
 
     .school-days-clear:hover {
-        color:#bd5c13;
+        color: #bd5c13;
     }
 
     .school-days-grid {
-        display:grid;
-        grid-template-columns:repeat(4,minmax(0,1fr));
-        gap:10px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
     }
 
     .school-day-option {
-        position:relative;
-        display:flex;
-        align-items:center;
-        gap:10px;
-        min-height:48px;
-        padding:11px 13px;
-        border:1px solid #e5e5e5;
-        border-radius:10px;
-        background:var(--bs-body-bg);
-        cursor:pointer;
-        transition:.18s ease;
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 48px;
+        padding: 11px 13px;
+        border: 1px solid #e5e5e5;
+        border-radius: 10px;
+        background: var(--bs-body-bg);
+        cursor: pointer;
+        transition: .18s ease;
     }
 
     .school-day-option:hover {
-        border-color:#e87924;
-        background:rgba(232,121,36,.04);
+        border-color: #e87924;
+        background: rgba(232,121,36,.04);
     }
 
     .school-day-option input {
-        position:absolute;
-        opacity:0;
-        width:1px;
-        height:1px;
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
     }
 
     .school-day-check {
-        width:19px;
-        height:19px;
-        border:1.5px solid #c9cdd3;
-        border-radius:5px;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        flex-shrink:0;
-        background:#fff;
-        color:#fff;
-        font-size:12px;
+        width: 19px;
+        height: 19px;
+        border: 1.5px solid #c9cdd3;
+        border-radius: 5px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: #fff;
+        color: #fff;
+        font-size: 12px;
     }
 
     .school-day-check i {
-        display:none;
+        display: none;
     }
 
     .school-day-name {
-        font-size:12px;
-        font-weight:650;
-        color:var(--bs-body-color);
+        font-size: 12px;
+        font-weight: 650;
+        color: var(--bs-body-color);
     }
 
     .school-day-option:has(input:checked) {
-        border-color:#e87924;
-        background:rgba(232,121,36,.08);
+        border-color: #e87924;
+        background: rgba(232,121,36,.08);
     }
 
     .school-day-option input:checked + .school-day-check {
-        background:#e87924;
-        border-color:#e87924;
+        background: #e87924;
+        border-color: #e87924;
     }
 
     .school-day-option input:checked + .school-day-check i {
-        display:block;
+        display: block;
     }
 
     .school-day-option input:checked ~ .school-day-name {
-        color:#d96b18;
+        color: #d96b18;
     }
 
     .school-day-option:focus-within {
-        outline:3px solid rgba(232,121,36,.15);
+        outline: 3px solid rgba(232,121,36,.15);
     }
 
     .school-days-summary {
-        display:flex;
-        align-items:flex-start;
-        gap:8px;
-        margin-top:15px;
-        padding:11px 13px;
-        border-radius:9px;
-        background:#fff7ef;
-        color:#b75b18;
-        font-size:12px;
-        line-height:1.5;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 15px;
+        padding: 11px 13px;
+        border-radius: 9px;
+        background: #fff7ef;
+        color: #b75b18;
+        font-size: 12px;
+        line-height: 1.5;
     }
 
     .school-days-summary i {
-        margin-top:1px;
+        margin-top: 1px;
     }
 
     /* SCHEDULE STATUS */
 
     .schedule-status-option {
-        display:flex;
-        align-items:flex-start;
-        gap:12px;
-        cursor:pointer;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        cursor: pointer;
     }
 
     .schedule-status-option input[type="checkbox"] {
-        margin-top:4px;
-        accent-color:#e87924;
+        margin-top: 4px;
+        accent-color: #e87924;
     }
 
     /* RESPONSIVE */
 
-    @media(max-width:767px) {
+    @media(max-width: 767px) {
         .schedule-card-body {
-            padding:18px;
+            padding: 18px;
         }
 
         .schedule-card-header {
-            padding:16px 18px;
+            padding: 16px 18px;
         }
 
         .student-list-container {
-            grid-template-columns:1fr;
-            padding-left:12px;
-            padding-right:12px;
+            grid-template-columns: 1fr;
+            padding-left: 12px;
+            padding-right: 12px;
         }
 
         .student-toolbar {
-            padding-left:12px;
-            padding-right:12px;
+            padding-left: 12px;
+            padding-right: 12px;
         }
 
         .student-assignment-info {
-            margin-left:12px;
-            margin-right:12px;
+            margin-left: 12px;
+            margin-right: 12px;
         }
 
         .student-toolbar-actions {
-            width:100%;
+            width: 100%;
         }
 
         .student-action-btn {
-            flex:1;
-            padding:0 8px;
+            flex: 1;
+            padding: 0 8px;
         }
 
         .school-days-grid {
-            grid-template-columns:repeat(2,minmax(0,1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
 
-    @media(max-width:400px) {
+    @media(max-width: 400px) {
         .school-days-grid {
-            grid-template-columns:1fr;
+            grid-template-columns: 1fr;
         }
     }
 </style>
@@ -1438,7 +1449,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         const eligible = studentOptions.filter(isEligible);
-
         const searchTerm = normalize(studentSearch?.value);
 
         let visible = 0;
@@ -1454,8 +1464,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const matchesFilters = isEligible(option);
 
             /*
-             * Keep selected students visible even if the schedule filters
-             * are changed, so an existing selection is not silently lost.
+             * Keep selected students visible even when filters change.
+             * Their checkboxes remain selected and will still be submitted.
              */
             const shouldShow = checkbox.checked ||
                 (matchesFilters && matchesSearch);
@@ -1505,11 +1515,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     const nameSpan = document.createElement('span');
                     nameSpan.textContent = name;
 
-                    const removeIcon = document.createElement('i');
-                    removeIcon.className = 'bi bi-check-circle-fill';
+                    const checkIcon = document.createElement('i');
+                    checkIcon.className = 'bi bi-check-circle-fill';
 
                     chip.appendChild(nameSpan);
-                    chip.appendChild(removeIcon);
+                    chip.appendChild(checkIcon);
 
                     selectedStudentsList.appendChild(chip);
                 });
@@ -1518,7 +1528,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (noMatchingStudents) {
             const anyVisible = studentOptions.some(option => !option.classList.contains('hidden'));
-            noMatchingStudents.classList.toggle('d-none', anyVisible || studentOptions.length === 0);
+
+            noMatchingStudents.classList.toggle(
+                'd-none',
+                anyVisible || studentOptions.length === 0
+            );
         }
 
         if (clearSearchButton) {
@@ -1527,9 +1541,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /*
-     * Filter the list when course, year level, or search changes.
-     * Previously selected students are not silently unchecked.
-     */
+    |--------------------------------------------------------------------------
+    | FILTER STUDENTS
+    |--------------------------------------------------------------------------
+    */
+
     courseSelect?.addEventListener('change', updateStudentSelection);
     yearSelect?.addEventListener('change', updateStudentSelection);
     studentSearch?.addEventListener('input', updateStudentSelection);
@@ -1644,7 +1660,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /*
     |--------------------------------------------------------------------------
-    | VALIDATE STUDENT ASSIGNMENT BEFORE SUBMITTING
+    | VALIDATE BEFORE SUBMITTING
     |--------------------------------------------------------------------------
     */
 
@@ -1667,11 +1683,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 behavior: 'smooth',
                 block: 'center'
             });
+
+            return;
         }
 
-        /*
-         * Require at least one school day.
-         */
         const selectedDays = Array.from(dayCheckboxes)
             .filter(checkbox => checkbox.checked);
 
