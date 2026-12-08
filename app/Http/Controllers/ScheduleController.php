@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Schedule;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ScheduleController extends Controller
 {
@@ -16,21 +19,13 @@ class ScheduleController extends Controller
      */
     public function index(Request $request)
     {
-        $totalSchedules = Schedule::count();
-
-        $activeSchedules = Schedule::where('is_active', true)->count();
-
-        $inactiveSchedules = Schedule::where('is_active', false)->count();
-
-        $assignedStudents = Schedule::withCount('students')
-            ->get()
-            ->sum('students_count');
-
         $summary = [
-            'total' => $totalSchedules,
-            'active' => $activeSchedules,
-            'inactive' => $inactiveSchedules,
-            'students' => $assignedStudents,
+            'total' => Schedule::count(),
+            'active' => Schedule::where('is_active', true)->count(),
+            'inactive' => Schedule::where('is_active', false)->count(),
+            'students' => Schedule::withCount('students')
+                ->get()
+                ->sum('students_count'),
         ];
 
         $activeSchedule = Schedule::where('is_active', true)
@@ -78,10 +73,7 @@ class ScheduleController extends Controller
      */
     public function create()
     {
-        $students = Student::query()
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->get();
+        $students = $this->eligibleStudents()->get();
 
         $schedule = new Schedule();
 
@@ -100,7 +92,7 @@ class ScheduleController extends Controller
     {
         $validated = $this->validateSchedule($request);
 
-        DB::transaction(function () use ($validated, $request) {
+        $schedule = DB::transaction(function () use ($validated, $request) {
             $studentIds = $validated['student_ids'] ?? [];
 
             unset($validated['student_ids']);
@@ -111,14 +103,19 @@ class ScheduleController extends Controller
 
             $schedule = Schedule::create($validated);
 
-            /*
-             * Assign students to this schedule only.
-             *
-             * A student can also belong to other schedules.
-             * This does not remove their assignments from other schedules.
-             */
+            // Only synchronizes this schedule's assignments.
             $schedule->students()->sync($studentIds);
+
+            return $schedule->fresh();
         });
+
+        $this->writeAuditLog(
+            'create',
+            $schedule,
+            null,
+            $this->scheduleSnapshot($schedule),
+            'Created a new class schedule.'
+        );
 
         return redirect()
             ->route('schedules.index')
@@ -132,10 +129,7 @@ class ScheduleController extends Controller
     {
         $schedule->load('students');
 
-        $students = Student::query()
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->get();
+        $students = $this->eligibleStudents()->get();
 
         $options = $this->getScheduleOptions();
 
@@ -152,7 +146,13 @@ class ScheduleController extends Controller
     {
         $validated = $this->validateSchedule($request, $schedule);
 
-        DB::transaction(function () use ($validated, $request, $schedule) {
+        $oldValues = $this->scheduleSnapshot($schedule);
+
+        $updatedSchedule = DB::transaction(function () use (
+            $validated,
+            $request,
+            $schedule
+        ) {
             $studentIds = $validated['student_ids'] ?? [];
 
             unset($validated['student_ids']);
@@ -161,12 +161,19 @@ class ScheduleController extends Controller
 
             $schedule->update($validated);
 
-            /*
-             * Sync only this schedule's assignments.
-             * Other schedules assigned to the same students are untouched.
-             */
+            // Other schedules assigned to these students are untouched.
             $schedule->students()->sync($studentIds);
+
+            return $schedule->fresh();
         });
+
+        $this->writeAuditLog(
+            'update',
+            $updatedSchedule,
+            $oldValues,
+            $this->scheduleSnapshot($updatedSchedule),
+            'Updated schedule information or student assignments.'
+        );
 
         return redirect()
             ->route('schedules.index')
@@ -178,9 +185,23 @@ class ScheduleController extends Controller
      */
     public function activate(Schedule $schedule)
     {
-        $schedule->update([
-            'is_active' => true,
-        ]);
+        if (!$schedule->is_active) {
+            $oldValues = $this->scheduleSnapshot($schedule);
+
+            $schedule->update([
+                'is_active' => true,
+            ]);
+
+            $schedule->refresh();
+
+            $this->writeAuditLog(
+                'activate',
+                $schedule,
+                $oldValues,
+                $this->scheduleSnapshot($schedule),
+                'Activated a class schedule.'
+            );
+        }
 
         return redirect()
             ->route('schedules.index')
@@ -192,9 +213,23 @@ class ScheduleController extends Controller
      */
     public function deactivate(Schedule $schedule)
     {
-        $schedule->update([
-            'is_active' => false,
-        ]);
+        if ($schedule->is_active) {
+            $oldValues = $this->scheduleSnapshot($schedule);
+
+            $schedule->update([
+                'is_active' => false,
+            ]);
+
+            $schedule->refresh();
+
+            $this->writeAuditLog(
+                'deactivate',
+                $schedule,
+                $oldValues,
+                $this->scheduleSnapshot($schedule),
+                'Deactivated a class schedule.'
+            );
+        }
 
         return redirect()
             ->route('schedules.index')
@@ -206,12 +241,22 @@ class ScheduleController extends Controller
      */
     public function destroy(Schedule $schedule)
     {
+        $oldValues = $this->scheduleSnapshot($schedule);
+
         try {
             DB::transaction(function () use ($schedule) {
                 $schedule->students()->detach();
 
                 $schedule->delete();
             });
+
+            $this->writeAuditLog(
+                'delete',
+                $schedule,
+                $oldValues,
+                null,
+                'Deleted a class schedule.'
+            );
 
             return redirect()
                 ->route('schedules.index')
@@ -228,18 +273,23 @@ class ScheduleController extends Controller
     }
 
     /**
+     * Return only active, non-archived students.
+     */
+    private function eligibleStudents()
+    {
+        return Student::query()
+            ->where('enrollment_status', 'active')
+            ->orderBy('last_name')
+            ->orderBy('first_name');
+    }
+
+    /**
      * Get available dropdown options.
-     *
-     * Options are collected from both:
-     * - Existing student records
-     * - Existing schedule records
-     *
-     * This means an existing course, year level, or academic year
-     * remains selectable even if no new student was registered.
      */
     private function getScheduleOptions(): array
     {
         $studentCourses = Student::query()
+            ->where('enrollment_status', 'active')
             ->whereNotNull('course')
             ->where('course', '!=', '')
             ->distinct()
@@ -260,6 +310,7 @@ class ScheduleController extends Controller
             ->values();
 
         $studentYears = Student::query()
+            ->where('enrollment_status', 'active')
             ->whereNotNull('year_level')
             ->where('year_level', '!=', '')
             ->distinct()
@@ -285,12 +336,9 @@ class ScheduleController extends Controller
             ->distinct()
             ->pluck('academic_year');
 
-        /*
-         * Include student academic years too, if that column exists
-         * in the current students table.
-         */
         if (Schema::hasColumn('students', 'academic_year')) {
             $studentAcademicYears = Student::query()
+                ->where('enrollment_status', 'active')
                 ->whereNotNull('academic_year')
                 ->where('academic_year', '!=', '')
                 ->distinct()
@@ -471,21 +519,22 @@ class ScheduleController extends Controller
         ]);
 
         /*
-         * Make sure only existing, non-archived students are assigned.
-         * This also prevents assigning soft-deleted students.
+         * Enforce eligibility on the server.
+         * A manually submitted inactive or archived student ID
+         * will not be accepted.
          */
         $studentIds = $validated['student_ids'] ?? [];
 
         if (!empty($studentIds)) {
-            $validStudentIds = Student::query()
+            $validStudentIds = $this->eligibleStudents()
                 ->whereIn('id', $studentIds)
                 ->pluck('id')
                 ->map(fn ($id) => (int) $id)
                 ->all();
 
             if (count($validStudentIds) !== count($studentIds)) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'student_ids' => 'One or more selected students are unavailable or archived.',
+                throw ValidationException::withMessages([
+                    'student_ids' => 'One or more selected students are inactive, archived, or unavailable. Please select active students only.',
                 ]);
             }
         }
@@ -494,8 +543,8 @@ class ScheduleController extends Controller
          * Support forms using classroom_number instead of classroom.
          */
         if (
-            empty($validated['classroom']) &&
-            !empty($validated['classroom_number'])
+            empty($validated['classroom'])
+            && !empty($validated['classroom_number'])
         ) {
             $validated['classroom'] = $validated['classroom_number'];
         }
@@ -503,5 +552,67 @@ class ScheduleController extends Controller
         unset($validated['classroom_number']);
 
         return $validated;
+    }
+
+    /**
+     * Create a consistent snapshot for audit history.
+     */
+    private function scheduleSnapshot(Schedule $schedule): array
+    {
+        $schedule->loadMissing('students');
+
+        return [
+            'schedule' => $schedule->only([
+                'id',
+                'name',
+                'course',
+                'year_level',
+                'section',
+                'classroom',
+                'class_end_month',
+                'school_start_time',
+                'attendance_start_time',
+                'late_threshold',
+                'attendance_cutoff',
+                'time_out_time',
+                'school_days',
+                'academic_year',
+                'semester',
+                'is_active',
+            ]),
+            'student_ids' => $schedule->students
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * Write schedule activity to the audit log.
+     */
+    private function writeAuditLog(
+        string $action,
+        Schedule $schedule,
+        ?array $oldValues,
+        ?array $newValues,
+        string $description
+    ): void {
+        try {
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => $action,
+                'module' => 'schedules',
+                'record_type' => Schedule::class,
+                'record_id' => $schedule->id,
+                'description' => $description,
+                'old_values' => $oldValues,
+                'new_values' => $newValues,
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

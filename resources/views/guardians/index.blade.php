@@ -6,12 +6,8 @@
 
 @section('content')
 <style>
-    .management-page {
-        max-width: 1500px;
-        margin: auto;
-    }
+    .management-page { max-width: 1500px; margin: auto; }
 
-    /* Page header */
     .management-hero {
         position: relative;
         overflow: hidden;
@@ -35,18 +31,20 @@
     }
 
     .hero-icon {
-        width: 58px;
-        height: 58px;
-        border-radius: 17px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(255,255,255,.13);
-        font-size: 27px;
+        background: transparent;
+        color: #f4c99f;
+        font-size: 30px;
         flex-shrink: 0;
     }
 
-    /* Unified management card */
     .management-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
@@ -79,19 +77,20 @@
     }
 
     .section-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(232,121,36,.10);
-        color: #e87924;
-        font-size: 19px;
+        background: transparent;
+        color: #e9b98f;
+        font-size: 25px;
         flex-shrink: 0;
     }
 
-    /* Search and filters */
     .management-filters {
         padding: 20px 22px;
         border-bottom: 1px solid #eeeeee;
@@ -154,7 +153,6 @@
         justify-content: center;
     }
 
-    /* Table */
     .management-table {
         margin: 0;
         white-space: nowrap;
@@ -186,22 +184,17 @@
         border-bottom: 0;
     }
 
-    /* Guardian information */
-    .management-avatar,
     .management-avatar-placeholder {
         width: 42px;
         height: 42px;
         border-radius: 11px;
-        flex-shrink: 0;
-    }
-
-    .management-avatar-placeholder {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #fff3e9;
+        flex-shrink: 0;
+        background: #fff3e8;
         color: #e87924;
-        font-size: 19px;
+        font-size: 18px;
     }
 
     .guardian-name {
@@ -216,7 +209,6 @@
         margin-top: 3px;
     }
 
-    /* Status badges */
     .management-status {
         display: inline-flex;
         align-items: center;
@@ -225,27 +217,58 @@
         border-radius: 30px;
         font-size: 11px;
         font-weight: 700;
+        white-space: nowrap;
     }
 
-    /* Action buttons */
     .management-actions {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
     }
 
     .management-actions .btn {
-        width: 32px;
-        height: 32px;
-        padding: 0;
+        width: auto;
+        min-width: 0;
+        height: auto;
+        padding: 5px 6px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         border-radius: 8px;
-        font-size: 13px;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        font-size: 16px;
+        line-height: 1;
+        transition: background-color .15s ease, color .15s ease, transform .15s ease;
     }
 
-    /* Empty state */
+    .management-actions .btn:hover:not(:disabled),
+    .management-actions .btn:focus:not(:disabled) {
+        transform: translateY(-1px);
+    }
+
+    .management-actions .btn-outline-secondary { color: #7c8b9e !important; }
+    .management-actions .btn-outline-secondary:hover:not(:disabled),
+    .management-actions .btn-outline-secondary:focus:not(:disabled) {
+        color: #55657a !important;
+        background: rgba(124,139,158,.15) !important;
+    }
+
+    .management-actions .btn-outline-primary { color: #5c9cf5 !important; }
+    .management-actions .btn-outline-primary:hover:not(:disabled),
+    .management-actions .btn-outline-primary:focus:not(:disabled) {
+        color: #2f7ae5 !important;
+        background: rgba(92,156,245,.16) !important;
+    }
+
+    .management-actions .btn-outline-danger { color: #eb737d !important; }
+    .management-actions .btn-outline-danger:hover:not(:disabled),
+    .management-actions .btn-outline-danger:focus:not(:disabled) {
+        color: #d64552 !important;
+        background: rgba(235,115,125,.16) !important;
+    }
+
     .management-empty {
         text-align: center;
         padding: 48px 20px !important;
@@ -269,7 +292,6 @@
         margin: 0;
     }
 
-    /* Pagination */
     .management-pagination {
         padding: 16px 22px;
         border-top: 1px solid #eeeeee;
@@ -284,32 +306,18 @@
         color: var(--bs-secondary-color);
     }
 
-    @media(max-width: 767px) {
-        .management-hero {
-            padding: 21px;
-        }
-
-        .management-card-header {
-            padding: 16px 18px;
-        }
-
-        .management-filters {
-            padding: 17px 18px;
-        }
-
-        .management-pagination {
-            padding: 15px 18px;
-        }
-
-        .management-hero .btn {
-            width: 100%;
-        }
+    @media(max-width:767px) {
+        .management-hero { padding: 21px; }
+        .management-card-header { padding: 16px 18px; }
+        .management-filters { padding: 17px 18px; }
+        .management-pagination { padding: 15px 18px; }
+        .management-hero .btn { width: 100%; }
     }
 </style>
 
 <div class="management-page">
 
-    {{-- Page Header --}}
+    {{-- PAGE HEADER --}}
     <div class="management-hero">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 position-relative"
              style="z-index:1;">
@@ -327,16 +335,14 @@
                 </div>
             </div>
 
-            <a href="{{ route('guardians.create') }}"
-               class="btn btn-light px-3 py-2">
+            <a href="{{ route('guardians.create') }}" class="btn btn-light px-3 py-2">
                 <i class="bi bi-person-plus me-1"></i>
                 Add Guardian
             </a>
-
         </div>
     </div>
 
-    {{-- Breadcrumb --}}
+    {{-- BREADCRUMB --}}
     <div class="management-breadcrumb mb-4">
         <i class="bi bi-house-door me-1"></i>
         Dashboard
@@ -344,22 +350,42 @@
         <span class="fw-semibold text-body">Guardian Management</span>
     </div>
 
-    {{-- Unified Guardian Records Card --}}
+    {{-- FLASH MESSAGES --}}
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show small" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show small" role="alert">
+            <i class="bi bi-exclamation-circle-fill me-2"></i>
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    @if(session('info'))
+        <div class="alert alert-info alert-dismissible fade show small" role="alert">
+            <i class="bi bi-info-circle-fill me-2"></i>
+            {{ session('info') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    {{-- MAIN CARD --}}
     <div class="management-card">
 
-        {{-- Card Header --}}
         <div class="management-card-header">
-
             <div class="d-flex align-items-center gap-3">
                 <div class="section-icon">
                     <i class="bi bi-person-lines-fill"></i>
                 </div>
 
                 <div>
-                    <h6 class="management-card-title">
-                        Registered Guardians
-                    </h6>
-
+                    <h6 class="management-card-title">Registered Guardians</h6>
                     <p class="management-card-subtitle">
                         View and manage guardian records.
                     </p>
@@ -368,48 +394,41 @@
 
             <span class="badge rounded-pill bg-light text-dark border px-3 py-2"
                   style="font-size:12px;">
-                {{ $guardians->total() }} Records
+                {{ number_format($guardians->total()) }} Records
             </span>
-
         </div>
 
-        {{-- Search and Filters --}}
+        {{-- SEARCH AND FILTERS --}}
         <div class="management-filters">
             <form method="GET"
                   action="{{ route('guardians.index') }}"
                   class="row g-3 align-items-end">
 
                 <div class="col-lg-6 col-md-6">
-                    <label class="form-label">Search Guardian</label>
-
+                    <label for="search" class="form-label">Search Guardian</label>
                     <input type="text"
                            name="search"
+                           id="search"
                            class="form-control"
                            placeholder="Search guardian name or contact number..."
                            value="{{ request('search') }}">
                 </div>
 
                 <div class="col-lg-3 col-md-3">
-                    <label class="form-label">Guardian Status</label>
-
-                    <select name="status" class="form-select">
+                    <label for="status" class="form-label">Guardian Status</label>
+                    <select name="status" id="status" class="form-select">
                         <option value="">All statuses</option>
-
-                        <option value="1"
-                            @selected(request('status') === '1')>
+                        <option value="1" @selected(request('status') === '1')>
                             Active
                         </option>
-
-                        <option value="0"
-                            @selected(request('status') === '0')>
+                        <option value="0" @selected(request('status') === '0')>
                             Inactive
                         </option>
                     </select>
                 </div>
 
                 <div class="col-lg-3 col-md-3 d-flex gap-2">
-                    <button type="submit"
-                            class="btn btn-filter flex-fill">
+                    <button type="submit" class="btn btn-filter flex-fill">
                         <i class="bi bi-search me-1"></i>
                         Search
                     </button>
@@ -419,14 +438,12 @@
                         Reset
                     </a>
                 </div>
-
             </form>
         </div>
 
-        {{-- Guardian Table --}}
+        {{-- GUARDIAN TABLE --}}
         <div class="table-responsive">
             <table class="table management-table align-middle">
-
                 <thead>
                     <tr>
                         <th>Guardian Information</th>
@@ -441,12 +458,9 @@
 
                 <tbody>
                     @forelse($guardians as $guardian)
-
                         <tr>
-                            {{-- Guardian Information --}}
                             <td>
                                 <div class="d-flex align-items-center gap-3">
-
                                     <div class="management-avatar-placeholder">
                                         <i class="bi bi-person"></i>
                                     </div>
@@ -455,16 +469,13 @@
                                         <div class="guardian-name">
                                             {{ $guardian->full_name }}
                                         </div>
-
                                         <div class="guardian-subtext">
                                             {{ $guardian->email ?: 'No email provided' }}
                                         </div>
                                     </div>
-
                                 </div>
                             </td>
 
-                            {{-- Contact Number --}}
                             <td>
                                 <div class="fw-semibold">
                                     {{ $guardian->contact_number }}
@@ -477,7 +488,6 @@
                                 @endif
                             </td>
 
-                            {{-- Linked Students --}}
                             <td>
                                 <span class="badge bg-light text-dark border px-2 py-2">
                                     <i class="bi bi-mortarboard me-1"></i>
@@ -485,7 +495,6 @@
                                 </span>
                             </td>
 
-                            {{-- SMS Consent --}}
                             <td>
                                 @if($guardian->sms_consent)
                                     <span class="management-status bg-success bg-opacity-10 text-success">
@@ -500,7 +509,6 @@
                                 @endif
                             </td>
 
-                            {{-- Phone Verification --}}
                             <td>
                                 @if($guardian->phone_verified)
                                     <span class="management-status bg-success bg-opacity-10 text-success">
@@ -515,7 +523,6 @@
                                 @endif
                             </td>
 
-                            {{-- Guardian Status --}}
                             <td>
                                 @if($guardian->is_active)
                                     <span class="management-status bg-success bg-opacity-10 text-success">
@@ -530,10 +537,8 @@
                                 @endif
                             </td>
 
-                            {{-- Actions --}}
                             <td class="text-end">
                                 <div class="management-actions">
-
                                     <a href="{{ route('guardians.show', $guardian) }}"
                                        class="btn btn-outline-secondary"
                                        title="View Guardian">
@@ -550,7 +555,6 @@
                                           method="POST"
                                           class="d-inline"
                                           onsubmit="return confirm('Archive this guardian record?')">
-
                                         @csrf
                                         @method('DELETE')
 
@@ -559,36 +563,28 @@
                                                 title="Archive Guardian">
                                             <i class="bi bi-archive"></i>
                                         </button>
-
                                     </form>
-
                                 </div>
                             </td>
                         </tr>
-
                     @empty
-
                         <tr>
                             <td colspan="7" class="management-empty">
                                 <i class="bi bi-people d-block mb-3"></i>
-
                                 <div class="management-empty-title">
                                     No Guardian Records Found
                                 </div>
-
                                 <p class="management-empty-text">
                                     No guardians match your search criteria.
                                 </p>
                             </td>
                         </tr>
-
                     @endforelse
                 </tbody>
-
             </table>
         </div>
 
-        {{-- Pagination --}}
+        {{-- PAGINATION --}}
         @if($guardians->hasPages())
             <div class="management-pagination">
                 {{ $guardians->withQueryString()->links() }}

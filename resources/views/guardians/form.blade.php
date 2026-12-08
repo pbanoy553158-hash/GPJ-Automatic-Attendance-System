@@ -1,4 +1,4 @@
- @extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', isset($isEdit) && $isEdit ? 'Edit Guardian' : 'Add Guardian')
 @section('page-heading', isset($isEdit) && $isEdit ? 'Edit Guardian' : 'Add Guardian')
@@ -85,26 +85,38 @@
     }
 
     .guardian-hero-icon {
-        width: 58px;
-        height: 58px;
-        border-radius: 17px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(255,255,255,.13);
-        font-size: 27px;
+        background: transparent;
+        color: #f4a259;
+        font-size: 30px;
         flex-shrink: 0;
+    }
+
+    .guardian-hero h3 {
+        font-size: 23px;
+        font-weight: 750;
     }
 
     .guardian-hero-description {
         font-size: 13px;
-        color: rgba(255,255,255,.65);
+        color: rgba(255,255,255,.72);
         margin: 0;
     }
 
     .guardian-breadcrumb {
         font-size: 12px;
         color: var(--bs-secondary-color);
+    }
+
+    .guardian-breadcrumb a {
+        color: #e87924;
     }
 
     .guardian-card {
@@ -125,29 +137,18 @@
     }
 
     .guardian-section-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 19px;
         flex-shrink: 0;
-    }
-
-    .guardian-section-icon.orange {
-        background: rgba(232,121,36,.10);
+        background: transparent;
         color: #e87924;
-    }
-
-    .guardian-section-icon.green {
-        background: rgba(25,135,84,.10);
-        color: #198754;
-    }
-
-    .guardian-section-icon.gray {
-        background: rgba(108,117,125,.10);
-        color: #6c757d;
+        font-size: 25px;
     }
 
     .guardian-card-title {
@@ -170,7 +171,7 @@
         font-size: 13px;
         font-weight: 650;
         margin-bottom: 7px;
-        color: #555;
+        color: var(--bs-body-color);
     }
 
     .guardian-page .form-control,
@@ -410,7 +411,7 @@
 
         <span class="badge rounded-pill bg-light text-dark border px-3 py-2"
               style="font-size:12px;">
-            <i class="bi bi-shield-check me-1"></i>
+            <i class="bi bi-shield-check me-1" style="color:#e87924;"></i>
             Guardian Records
         </span>
 
@@ -452,7 +453,7 @@
 
             <div class="guardian-card-header">
 
-                <div class="guardian-section-icon orange">
+                <div class="guardian-section-icon">
                     <i class="bi bi-person-vcard"></i>
                 </div>
 
@@ -582,7 +583,7 @@
 
             <div class="guardian-card-header">
 
-                <div class="guardian-section-icon green">
+                <div class="guardian-section-icon">
                     <i class="bi bi-bell"></i>
                 </div>
 
@@ -693,7 +694,7 @@
 
             <div class="guardian-card-header">
 
-                <div class="guardian-section-icon orange">
+                <div class="guardian-section-icon">
                     <i class="bi bi-people"></i>
                 </div>
 
@@ -853,8 +854,8 @@
 
                     <div class="text-center py-5">
 
-                        <div class="guardian-section-icon orange mx-auto mb-3"
-                             style="width:60px;height:60px;font-size:25px;">
+                        <div class="guardian-section-icon mx-auto mb-3"
+                             style="font-size:36px;">
                             <i class="bi bi-person-exclamation"></i>
                         </div>
 

@@ -23,688 +23,937 @@
 @endphp
 
 <style>
-    .management-page { max-width:1500px; margin:auto; }
+    .management-page {
+        max-width: 1500px;
+        margin: auto;
+    }
+
+    /* HERO */
 
     .management-hero {
-        position:relative;
-        overflow:hidden;
-        padding:28px;
-        border-radius:20px;
-        background:linear-gradient(120deg,#172033,#263b59);
-        color:#fff;
-        margin-bottom:25px;
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        border-radius: 20px;
+        background: linear-gradient(120deg, #172033, #263b59);
+        color: #fff;
+        margin-bottom: 25px;
     }
 
-    .management-hero:after {
-        content:"";
-        position:absolute;
-        width:230px;
-        height:230px;
-        border:35px solid rgba(255,255,255,.055);
-        border-radius:50%;
-        right:-55px;
-        top:-100px;
-        pointer-events:none;
+    .management-hero::before {
+        content: "";
+        position: absolute;
+        width: 260px;
+        height: 260px;
+        border: 1px solid rgba(255,255,255,.07);
+        border-radius: 50%;
+        right: -65px;
+        top: -125px;
+        pointer-events: none;
     }
 
-    .hero-icon,.section-icon,.summary-icon,.monitoring-status-icon {
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        flex-shrink:0;
+    .management-hero::after {
+        content: "";
+        position: absolute;
+        width: 190px;
+        height: 190px;
+        border: 30px solid rgba(255,255,255,.045);
+        border-radius: 50%;
+        right: 85px;
+        bottom: -145px;
+        pointer-events: none;
     }
 
     .hero-icon {
-        width:58px;
-        height:58px;
-        border-radius:17px;
-        background:rgba(255,255,255,.13);
-        font-size:27px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #f4c99f;
+        font-size: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
     }
 
+    .hero-title {
+        font-size: 23px;
+        font-weight: 750;
+        letter-spacing: -.35px;
+        margin: 0 0 5px;
+    }
+
+    .hero-subtitle {
+        color: rgba(255,255,255,.68);
+        font-size: 13px;
+        margin: 0;
+        line-height: 1.6;
+    }
+
+    .management-breadcrumb {
+        font-size: 12px;
+        color: var(--bs-secondary-color);
+    }
+
+    .management-breadcrumb a {
+        color: #e87924;
+        text-decoration: none;
+    }
+
+    .management-breadcrumb a:hover {
+        text-decoration: underline;
+    }
+
+    /* GENERAL CARDS */
+
     .management-card {
-        background:var(--bs-body-bg);
-        border:1px solid #ececec;
-        border-radius:16px;
-        overflow:hidden;
-        box-shadow:0 3px 14px rgba(0,0,0,.035);
-        margin-bottom:24px;
+        background: var(--bs-body-bg);
+        border: 1px solid #ececec;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 3px 14px rgba(0,0,0,.035);
+        margin-bottom: 22px;
     }
 
     .management-card-header {
-        padding:20px 22px;
-        border-bottom:1px solid #eee;
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:13px;
-        flex-wrap:wrap;
+        padding: 20px 22px;
+        border-bottom: 1px solid #eeeeee;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 13px;
+        flex-wrap: wrap;
+    }
+
+    .management-card-heading {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        min-width: 0;
     }
 
     .management-card-title {
-        font-size:16px;
-        font-weight:700;
-        margin-bottom:4px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--bs-body-color);
+        margin: 0 0 4px;
     }
 
     .management-card-subtitle {
-        font-size:14px;
-        color:#888;
-        margin:0;
+        font-size: 13px;
+        color: #888;
+        margin: 0;
+        line-height: 1.5;
     }
+
+    /* SECTION ICONS */
 
     .section-icon {
-        width:42px;
-        height:42px;
-        border-radius:12px;
-        background:rgba(232,121,36,.10);
-        color:#e87924;
-        font-size:19px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        color: #e9b98f;
+        font-size: 25px;
+        flex-shrink: 0;
     }
 
-    .management-filters {
-        padding:20px 22px;
-        border-bottom:1px solid #eee;
+    .date-section-icon {
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #e9b98f;
+        font-size: 25px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
     }
+
+    /* FORM CONTROLS */
 
     .management-page .form-label {
-        font-size:14px;
-        font-weight:650;
-        margin-bottom:7px;
-        color:#555;
+        font-size: 13px;
+        font-weight: 650;
+        margin-bottom: 7px;
+        color: #555;
     }
 
     .management-page .form-control,
     .management-page .form-select {
-        height:44px;
-        min-height:44px;
-        border-radius:9px;
-        font-size:14px;
-        border-color:#dedede;
-        box-shadow:none;
+        height: 42px;
+        min-height: 42px;
+        border-radius: 9px;
+        font-size: 13px;
+        border-color: #dedede;
+        box-shadow: none;
     }
 
     .management-page .form-control:focus,
     .management-page .form-select:focus {
-        border-color:#e87924;
-        box-shadow:0 0 0 3px rgba(232,121,36,.10);
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232,121,36,.10);
+    }
+
+    .management-page .form-control::placeholder {
+        color: #a0a0a0;
+        font-size: 13px;
     }
 
     .management-page .btn {
-        border-radius:9px;
-        font-size:14px;
-        font-weight:600;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .management-filters {
+        padding: 20px 22px;
     }
 
     .btn-filter {
-        height:44px;
-        background:#e87924;
-        border:1px solid #e87924;
-        color:#fff;
-        padding:0 18px;
+        height: 42px;
+        background: #e87924;
+        border: 1px solid #e87924;
+        color: #fff;
+        padding: 0 18px;
     }
 
     .btn-filter:hover,
     .btn-filter:focus {
-        background:#d96b18;
-        border-color:#d96b18;
-        color:#fff;
+        background: #d96b18;
+        border-color: #d96b18;
+        color: #fff;
     }
 
     .btn-reset {
-        height:44px;
-        padding:0 17px;
-        display:inline-flex;
-        align-items:center;
-        justify-content:center;
+        height: 42px;
+        padding: 0 17px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
-    .management-breadcrumb {
-        font-size:13px;
-        color:var(--bs-secondary-color);
-    }
+    /* PAST ATTENDANCE BUTTON */
 
     .btn-past-attendance {
-        display:inline-flex;
-        align-items:center;
-        justify-content:center;
-        gap:8px;
-        min-height:44px;
-        padding:0 16px;
-        border-radius:9px;
-        background:#172033;
-        border:1px solid #172033;
-        color:#fff;
-        text-decoration:none;
-        font-size:14px;
-        font-weight:700;
-        transition:.2s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 42px;
+        padding: 0 16px;
+        border-radius: 9px;
+        background: #172033;
+        border: 1px solid #172033;
+        color: #fff;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        transition: .2s ease;
     }
 
     .btn-past-attendance:hover {
-        background:#263b59;
-        border-color:#263b59;
-        color:#fff;
-        transform:translateY(-1px);
+        background: #263b59;
+        border-color: #263b59;
+        color: #fff;
+        transform: translateY(-1px);
     }
 
-    .summary-grid {
-        display:grid;
-        grid-template-columns:repeat(6,minmax(0,1fr));
-        gap:14px;
-        margin-bottom:22px;
-    }
-
-    .summary-card {
-        background:var(--bs-body-bg);
-        border:1px solid #ececec;
-        border-radius:14px;
-        padding:17px;
-        box-shadow:0 3px 14px rgba(0,0,0,.025);
-        min-width:0;
-    }
-
-    .summary-card-top {
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:8px;
-        margin-bottom:12px;
-    }
-
-    .summary-label {
-        color:#777;
-        font-size:14px;
-        font-weight:600;
-    }
-
-    .summary-icon {
-        width:36px;
-        height:36px;
-        border-radius:10px;
-        font-size:16px;
-    }
-
-    .summary-number {
-        font-size:28px;
-        line-height:1.1;
-        font-weight:750;
-        color:#202a3b;
-    }
-
-    .summary-note {
-        color:#888;
-        font-size:12px;
-        margin-top:6px;
-        line-height:1.4;
-    }
-
-    .summary-total .summary-icon { background:#eef2f8; color:#34445f; }
-    .summary-present .summary-icon { background:#e8f7ee; color:#198754; }
-    .summary-late .summary-icon { background:#fff4df; color:#c98208; }
-    .summary-absent .summary-icon { background:#fdecec; color:#dc3545; }
-    .summary-excused .summary-icon { background:#f0eaff; color:#7653c6; }
-    .summary-not-scanned .summary-icon { background:#f1f1f1; color:#777; }
+    /* LIVE MONITORING STATUS */
 
     .monitoring-status-panel {
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:14px;
-        flex-wrap:wrap;
-        padding:15px 18px;
-        background:#fffaf5;
-        border:1px solid #f4dfce;
-        border-radius:13px;
-        margin-bottom:22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 16px 19px;
+        background: #fffaf5;
+        border: 1px solid #f2dfce;
+        border-radius: 14px;
+        margin-bottom: 22px;
     }
 
     .monitoring-status-left {
-        display:flex;
-        align-items:center;
-        gap:11px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
     }
 
     .monitoring-status-icon {
-        width:40px;
-        height:40px;
-        border-radius:11px;
-        background:#ffeddc;
-        color:#e87924;
-        font-size:18px;
+        width: 43px;
+        height: 43px;
+        border-radius: 12px;
+        background: #fff0e2;
+        color: #e87924;
+        font-size: 19px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
     }
 
     .monitoring-status-title {
-        font-size:15px;
-        font-weight:700;
-        color:#343434;
+        font-size: 14px;
+        font-weight: 700;
+        color: #343434;
+        margin-bottom: 3px;
     }
 
     .monitoring-status-description {
-        font-size:14px;
-        color:#777;
-        margin-top:3px;
+        font-size: 13px;
+        color: #777;
+        line-height: 1.5;
     }
 
     .monitoring-live-indicator {
-        display:inline-flex;
-        align-items:center;
-        gap:8px;
-        color:#198754;
-        font-size:13px;
-        font-weight:700;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        color: #198754;
+        font-size: 12px;
+        font-weight: 700;
+        background: #eaf7ef;
+        border: 1px solid #d5ecde;
+        padding: 8px 12px;
+        border-radius: 30px;
+        white-space: nowrap;
     }
 
     .monitoring-live-dot {
-        width:9px;
-        height:9px;
-        border-radius:50%;
-        background:#20a464;
-        box-shadow:0 0 0 4px rgba(32,164,100,.12);
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #20a464;
+        box-shadow: 0 0 0 4px rgba(32,164,100,.12);
     }
 
-    /* Result modal */
+    /* SUMMARY CARDS */
+
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+    }
+
+    .summary-card {
+        position: relative;
+        background: var(--bs-body-bg);
+        border: 1px solid #ececec;
+        border-radius: 16px;
+        padding: 19px 20px;
+        box-shadow: 0 3px 14px rgba(0,0,0,.035);
+        min-width: 0;
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .summary-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(20,30,50,.055);
+    }
+
+    .summary-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 13px;
+    }
+
+    .summary-label {
+        color: #777;
+        font-size: 13px;
+        font-weight: 650;
+        line-height: 1.4;
+    }
+
+    .summary-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        font-size: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .summary-number {
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 750;
+        color: #202b3c;
+        letter-spacing: -.5px;
+    }
+
+    .summary-note {
+        color: #888;
+        font-size: 11px;
+        margin-top: 7px;
+        line-height: 1.45;
+    }
+
+    .summary-total .summary-icon {
+        background: #eef2f8;
+        color: #34445f;
+    }
+
+    .summary-present .summary-icon {
+        background: #e8f7ee;
+        color: #198754;
+    }
+
+    .summary-late .summary-icon {
+        background: #fff4df;
+        color: #c98208;
+    }
+
+    .summary-absent .summary-icon {
+        background: #fdecec;
+        color: #dc3545;
+    }
+
+    .summary-excused .summary-icon {
+        background: #f0eaff;
+        color: #7653c6;
+    }
+
+    .summary-not-scanned .summary-icon {
+        background: #f2f4f7;
+        color: #667085;
+    }
+
+    /* AUTO REFRESH BADGE */
+
+    .auto-refresh-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        background: #edf8f1;
+        color: #198754;
+        border: 1px solid #d9eee0;
+        border-radius: 30px;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    /* RESULT MODAL */
+
     .attendance-result-modal .modal-dialog {
-        max-width:900px;
-        margin:1.25rem auto;
+        max-width: 900px;
+        margin: 1.25rem auto;
     }
 
     .attendance-result-modal .modal-content {
-        border:0;
-        border-radius:18px;
-        overflow:hidden;
-        box-shadow:0 20px 65px rgba(0,0,0,.24);
+        border: 0;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 20px 65px rgba(0,0,0,.24);
     }
 
     .credential-header {
-        padding:19px 25px;
-        background:#172033;
-        color:#fff;
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:15px;
+        padding: 19px 25px;
+        background: linear-gradient(120deg, #172033, #263b59);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
     }
 
     .credential-header-title {
-        font-size:16px;
-        font-weight:750;
-        letter-spacing:.02em;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: .02em;
     }
 
     .credential-header-subtitle {
-        color:rgba(255,255,255,.7);
-        font-size:13px;
-        margin-top:4px;
+        color: rgba(255,255,255,.7);
+        font-size: 12px;
+        margin-top: 4px;
     }
 
     .credential-header .btn-close {
-        filter:invert(1);
-        opacity:.8;
+        filter: invert(1);
+        opacity: .8;
+    }
+
+    .modal-hero-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: rgba(255,255,255,.13);
+        color: #f4c99f;
+        font-size: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
     }
 
     .credential-body {
-        padding:25px;
-        max-height:76vh;
-        overflow-y:auto;
-        background:#f8f9fb;
+        padding: 25px;
+        max-height: 76vh;
+        overflow-y: auto;
+        background: #f8f9fb;
     }
 
     .credential-institution {
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:12px;
-        padding-bottom:16px;
-        margin-bottom:18px;
-        border-bottom:1px solid #e7e9ee;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 16px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid #e7e9ee;
     }
 
     .credential-institution-name {
-        color:#273449;
-        font-size:14px;
-        font-weight:800;
-        letter-spacing:.05em;
-        text-transform:uppercase;
+        color: #273449;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: .05em;
+        text-transform: uppercase;
     }
 
     .credential-institution-caption {
-        color:#89909c;
-        font-size:12px;
-        margin-top:4px;
+        color: #89909c;
+        font-size: 12px;
+        margin-top: 4px;
     }
 
     .credential-reference {
-        text-align:right;
-        color:#89909c;
-        font-size:12px;
+        text-align: right;
+        color: #89909c;
+        font-size: 11px;
     }
 
     .credential-reference strong {
-        display:block;
-        color:#354258;
-        font-size:14px;
-        margin-top:3px;
+        display: block;
+        color: #354258;
+        font-size: 14px;
+        margin-top: 3px;
     }
 
     .result-banner {
-        display:flex;
-        align-items:center;
-        gap:16px;
-        padding:17px 19px;
-        border-radius:12px;
-        margin-bottom:18px;
-        background:#eaf7ef;
-        border:1px solid #d3eddd;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 17px 19px;
+        border-radius: 12px;
+        margin-bottom: 18px;
+        background: #eaf7ef;
+        border: 1px solid #d3eddd;
     }
 
     .result-banner.rejected {
-        background:#fff0f0;
-        border-color:#f4d1d1;
+        background: #fff0f0;
+        border-color: #f4d1d1;
     }
 
     .result-banner.warning {
-        background:#fff8e8;
-        border-color:#f1dfb7;
+        background: #fff8e8;
+        border-color: #f1dfb7;
     }
 
     .result-icon {
-        width:50px;
-        height:50px;
-        border-radius:13px;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        font-size:24px;
-        flex-shrink:0;
-        background:rgba(25,135,84,.12);
-        color:#198754;
+        width: 50px;
+        height: 50px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        flex-shrink: 0;
+        background: rgba(25,135,84,.12);
+        color: #198754;
     }
 
     .result-banner.rejected .result-icon {
-        background:rgba(220,53,69,.11);
-        color:#dc3545;
+        background: rgba(220,53,69,.11);
+        color: #dc3545;
     }
 
     .result-banner.warning .result-icon {
-        background:rgba(201,130,8,.12);
-        color:#b77908;
+        background: rgba(201,130,8,.12);
+        color: #b77908;
     }
 
     .result-heading {
-        font-size:17px;
-        font-weight:800;
-        color:#176b40;
-        margin-bottom:4px;
+        font-size: 16px;
+        font-weight: 800;
+        color: #176b40;
+        margin-bottom: 4px;
+        line-height: 1.4;
     }
 
-    .result-banner.rejected .result-heading { color:#b02a37; }
-    .result-banner.warning .result-heading { color:#986300; }
+    .result-banner.rejected .result-heading {
+        color: #b02a37;
+    }
+
+    .result-banner.warning .result-heading {
+        color: #986300;
+    }
 
     .result-description {
-        font-size:14px;
-        color:#667;
-        margin:0;
+        font-size: 13px;
+        color: #667;
+        margin: 0;
+        line-height: 1.5;
     }
 
     .credential-section-title {
-        display:flex;
-        align-items:center;
-        gap:8px;
-        color:#354258;
-        font-size:14px;
-        font-weight:800;
-        text-transform:uppercase;
-        letter-spacing:.035em;
-        margin:20px 0 11px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #354258;
+        font-size: 13px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: .035em;
+        margin: 20px 0 11px;
     }
 
     .credential-section-title i {
-        color:#e87924;
-        font-size:17px;
+        color: #e9b98f;
+        font-size: 17px;
     }
 
     .credential-profile {
-        display:grid;
-        grid-template-columns:150px minmax(0,1fr);
-        gap:22px;
-        padding:20px;
-        border:1px solid #e6e8ed;
-        border-radius:13px;
-        background:#fff;
-        margin-bottom:18px;
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 22px;
+        padding: 20px;
+        border: 1px solid #e6e8ed;
+        border-radius: 13px;
+        background: #fff;
+        margin-bottom: 18px;
     }
 
     .credential-photo-wrap {
-        width:150px;
-        height:170px;
-        overflow:hidden;
-        border:1px solid #e4e6eb;
-        border-radius:10px;
-        background:#fff3e8;
+        width: 150px;
+        height: 170px;
+        overflow: hidden;
+        border: 1px solid #e4e6eb;
+        border-radius: 10px;
+        background: #fff3e8;
     }
 
     .credential-photo,
     .credential-photo-placeholder {
-        width:100%;
-        height:100%;
-        object-fit:cover;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
     }
 
     .credential-photo-placeholder {
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        color:#e87924;
-        font-size:55px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #e87924;
+        font-size: 55px;
     }
 
     .credential-profile-content {
-        min-width:0;
-        display:flex;
-        flex-direction:column;
-        justify-content:center;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
     }
 
     .credential-label {
-        color:#858d9a;
-        font-size:12px;
-        font-weight:750;
-        text-transform:uppercase;
-        letter-spacing:.06em;
-        margin-bottom:5px;
+        color: #858d9a;
+        font-size: 11px;
+        font-weight: 750;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        margin-bottom: 5px;
     }
 
     .result-profile-name {
-        color:#202c40;
-        font-size:23px;
-        font-weight:850;
-        line-height:1.25;
-        margin-bottom:12px;
-        overflow-wrap:anywhere;
+        color: #202c40;
+        font-size: 23px;
+        font-weight: 850;
+        line-height: 1.25;
+        margin-bottom: 12px;
+        overflow-wrap: anywhere;
     }
 
     .credential-student-number {
-        display:inline-flex;
-        align-items:center;
-        gap:7px;
-        padding:8px 11px;
-        border-radius:7px;
-        background:#f1f4f8;
-        color:#354258;
-        font-size:14px;
-        font-weight:750;
-        width:max-content;
-        max-width:100%;
-        overflow-wrap:anywhere;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 11px;
+        border-radius: 7px;
+        background: #f1f4f8;
+        color: #354258;
+        font-size: 13px;
+        font-weight: 750;
+        width: max-content;
+        max-width: 100%;
+        overflow-wrap: anywhere;
     }
 
     .credential-academic-info {
-        display:grid;
-        grid-template-columns:repeat(2,minmax(0,1fr));
-        gap:13px;
-        margin-top:15px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px;
+        margin-top: 15px;
     }
 
     .credential-academic-item {
-        border-bottom:1px solid #edf0f3;
-        padding-bottom:8px;
-        min-width:0;
+        border-bottom: 1px solid #edf0f3;
+        padding-bottom: 8px;
+        min-width: 0;
     }
 
     .credential-academic-label {
-        color:#858d9a;
-        display:block;
-        font-size:12px;
-        text-transform:uppercase;
-        font-weight:700;
-        margin-bottom:4px;
+        color: #858d9a;
+        display: block;
+        font-size: 11px;
+        text-transform: uppercase;
+        font-weight: 700;
+        margin-bottom: 4px;
     }
 
     .credential-academic-value {
-        color:#354258;
-        font-size:14px;
-        font-weight:700;
-        overflow-wrap:anywhere;
+        color: #354258;
+        font-size: 13px;
+        font-weight: 700;
+        overflow-wrap: anywhere;
     }
 
     .result-details-grid {
-        display:grid;
-        grid-template-columns:repeat(3,minmax(0,1fr));
-        gap:10px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
     }
 
     .result-detail {
-        padding:13px;
-        border:1px solid #e7e9ee;
-        border-radius:9px;
-        min-width:0;
-        background:#fff;
+        padding: 13px;
+        border: 1px solid #e7e9ee;
+        border-radius: 9px;
+        min-width: 0;
+        background: #fff;
     }
 
     .result-detail-label {
-        display:block;
-        color:#858d9a;
-        font-size:11px;
-        font-weight:750;
-        margin-bottom:6px;
-        text-transform:uppercase;
-        letter-spacing:.04em;
+        display: block;
+        color: #858d9a;
+        font-size: 10px;
+        font-weight: 750;
+        margin-bottom: 6px;
+        text-transform: uppercase;
+        letter-spacing: .04em;
     }
 
     .result-detail-value {
-        display:block;
-        color:#303b4c;
-        font-size:14px;
-        font-weight:750;
-        overflow-wrap:anywhere;
+        display: block;
+        color: #303b4c;
+        font-size: 13px;
+        font-weight: 750;
+        overflow-wrap: anywhere;
     }
 
     .result-reason {
-        margin-top:15px;
-        padding:13px 14px;
-        border-radius:9px;
-        background:#fff5f5;
-        border:1px solid #f3d6d8;
-        color:#a52834;
-        font-size:14px;
+        margin-top: 15px;
+        padding: 13px 14px;
+        border-radius: 9px;
+        background: #fff5f5;
+        border: 1px solid #f3d6d8;
+        color: #a52834;
+        font-size: 13px;
+        line-height: 1.6;
     }
 
     .credential-footer {
-        padding:14px 25px;
-        border-top:1px solid #e8eaf0;
-        background:#fff;
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        gap:10px;
+        padding: 14px 25px;
+        border-top: 1px solid #e8eaf0;
+        background: #fff;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
     }
 
     .credential-footer-note {
-        color:#858d9a;
-        font-size:12px;
+        color: #858d9a;
+        font-size: 11px;
     }
 
-    @media(max-width:1200px) {
-        .summary-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    }
+    /* RESPONSIVE */
 
-    @media(max-width:767px) {
-        .management-hero { padding:21px; }
-        .management-card-header { padding:16px 18px; }
-        .management-filters { padding:17px 18px; }
-
+    @media(max-width: 1200px) {
         .summary-grid {
-            grid-template-columns:repeat(2,minmax(0,1fr));
-            gap:10px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    @media(max-width: 767px) {
+        .management-hero {
+            padding: 21px;
         }
 
-        .summary-card { padding:14px; }
-        .summary-number { font-size:24px; }
-        .btn-past-attendance { width:100%; }
+        .hero-icon {
+            font-size: 25px;
+        }
 
-        .attendance-result-modal .modal-dialog { margin:.5rem; }
-        .credential-body { padding:15px; max-height:80vh; }
+        .hero-title {
+            font-size: 19px;
+        }
+
+        .management-card-header {
+            padding: 16px 18px;
+        }
+
+        .management-filters {
+            padding: 17px 18px;
+        }
+
+        .summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .summary-card {
+            padding: 16px;
+        }
+
+        .summary-number {
+            font-size: 25px;
+        }
+
+        .summary-label {
+            font-size: 12px;
+        }
+
+        .summary-note {
+            font-size: 10px;
+        }
+
+        .btn-past-attendance {
+            width: 100%;
+        }
+
+        .monitoring-status-panel {
+            align-items: flex-start;
+        }
+
+        .monitoring-live-indicator {
+            margin-left: 55px;
+        }
+
+        .attendance-result-modal .modal-dialog {
+            margin: .5rem;
+        }
+
+        .credential-body {
+            padding: 15px;
+            max-height: 80vh;
+        }
 
         .credential-profile {
-            grid-template-columns:105px minmax(0,1fr);
-            gap:14px;
-            padding:13px;
+            grid-template-columns: 105px minmax(0, 1fr);
+            gap: 14px;
+            padding: 13px;
         }
 
         .credential-photo-wrap {
-            width:105px;
-            height:125px;
+            width: 105px;
+            height: 125px;
         }
 
-        .result-profile-name { font-size:19px; }
-        .credential-academic-info { grid-template-columns:1fr; gap:9px; }
-        .result-details-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-        .credential-header { padding:16px; }
-        .credential-footer { padding:12px 16px; }
+        .result-profile-name {
+            font-size: 19px;
+        }
+
+        .credential-academic-info {
+            grid-template-columns: 1fr;
+            gap: 9px;
+        }
+
+        .result-details-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .credential-header {
+            padding: 16px;
+        }
+
+        .credential-footer {
+            padding: 12px 16px;
+        }
     }
 
-    @media(max-width:420px) {
-        .result-details-grid { grid-template-columns:1fr; }
-        .credential-profile { grid-template-columns:1fr; }
-        .credential-photo-wrap { width:115px; height:135px; }
+    @media(max-width: 420px) {
+        .result-details-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .credential-profile {
+            grid-template-columns: 1fr;
+        }
+
+        .credential-photo-wrap {
+            width: 115px;
+            height: 135px;
+        }
+
+        .credential-institution {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .credential-reference {
+            text-align: left;
+        }
     }
 </style>
 
 <div class="management-page">
 
+    {{-- PAGE HERO --}}
     <div class="management-hero">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 position-relative"
-             style="z-index:1;">
-
-            <div class="d-flex align-items-center gap-3">
-                <div class="hero-icon">
-                    <i class="bi bi-clipboard2-check"></i>
-                </div>
-
-                <div>
-                    <h3 class="fw-bold mb-1">Classroom Attendance Monitoring</h3>
-                    <p class="mb-0 text-white-50" style="font-size:13px;">
-                        Monitor student attendance, RFID and fingerprint verification in real time.
-                    </p>
-                </div>
+        <div class="d-flex align-items-center gap-3 position-relative" style="z-index:1;">
+            <div class="hero-icon">
+                <i class="bi bi-clipboard2-check"></i>
             </div>
 
-            <span class="badge rounded-pill bg-light text-dark px-3 py-2"
-                  style="font-size:13px;">
-                <i class="bi bi-calendar3 me-1"></i>
-                {{ \Carbon\Carbon::parse($monitoringDate)->format('M d, Y') }}
-            </span>
+            <div>
+                <h3 class="hero-title">Classroom Attendance Monitoring</h3>
+                <p class="hero-subtitle">
+                    Monitor student attendance, RFID and fingerprint verification in real time.
+                </p>
+            </div>
         </div>
     </div>
 
+    {{-- BREADCRUMB --}}
     <div class="management-breadcrumb mb-4">
         <i class="bi bi-house-door me-1"></i>
-        Dashboard
+        <a href="{{ route('dashboard') }}">
+            Dashboard
+        </a>
         <i class="bi bi-chevron-right mx-2"></i>
         <span class="fw-semibold text-body">Classroom Attendance</span>
     </div>
 
+    {{-- PAST ATTENDANCE --}}
     <div class="d-flex justify-content-end mb-3">
         <a href="{{ route('monitoring.past') }}" class="btn-past-attendance">
             <i class="bi bi-clock-history"></i>
@@ -713,6 +962,7 @@
         </a>
     </div>
 
+    {{-- LIVE MONITORING STATUS --}}
     <div class="monitoring-status-panel">
         <div class="monitoring-status-left">
             <div class="monitoring-status-icon">
@@ -736,10 +986,11 @@
         </div>
     </div>
 
-    <div class="management-card mb-4">
+    {{-- ATTENDANCE DATE --}}
+    <div class="management-card">
         <div class="management-card-header">
-            <div class="d-flex align-items-center gap-3">
-                <div class="section-icon">
+            <div class="management-card-heading">
+                <div class="date-section-icon">
                     <i class="bi bi-calendar-event"></i>
                 </div>
 
@@ -765,7 +1016,7 @@
                            value="{{ $monitoringDate }}">
                 </div>
 
-                <div class="col-lg-3 col-md-3 d-flex gap-2">
+                <div class="col-lg-4 col-md-6 d-flex gap-2">
                     <button type="submit" class="btn btn-filter flex-fill">
                         <i class="bi bi-search me-1"></i>
                         View Records
@@ -773,6 +1024,7 @@
 
                     <a href="{{ route('monitoring.index') }}"
                        class="btn btn-outline-secondary btn-reset">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>
                         Reset
                     </a>
                 </div>
@@ -780,20 +1032,22 @@
         </div>
     </div>
 
+    {{-- ATTENDANCE SUMMARY --}}
     <div class="summary-grid">
         @foreach([
-            ['total', 'Total Students', 'people', 'Students in assigned schedules', 'summary-total', 'summaryTotal'],
-            ['present', 'Present', 'check-circle', 'Successfully timed in', 'summary-present', 'summaryPresent'],
-            ['late', 'Late', 'clock-history', 'Arrived after late threshold', 'summary-late', 'summaryLate'],
-            ['absent', 'Absent', 'x-circle', 'No attendance recorded', 'summary-absent', 'summaryAbsent'],
-            ['excused', 'Excused', 'file-earmark-check', 'Approved absences', 'summary-excused', 'summaryExcused'],
-            ['not_scanned', 'Not Yet Scanned', 'hourglass-split', 'Awaiting student verification', 'summary-not-scanned', 'summaryNotscanned']
+            ['total', 'Total Students', 'bi-people', 'Students in assigned schedules', 'summary-total', 'summaryTotal'],
+            ['present', 'Present', 'bi-check-circle', 'Successfully timed in', 'summary-present', 'summaryPresent'],
+            ['late', 'Late', 'bi-clock-history', 'Arrived after late threshold', 'summary-late', 'summaryLate'],
+            ['absent', 'Absent', 'bi-x-circle', 'No attendance recorded', 'summary-absent', 'summaryAbsent'],
+            ['excused', 'Excused', 'bi-file-earmark-check', 'Approved absences', 'summary-excused', 'summaryExcused'],
+            ['not_scanned', 'Not Yet Scanned', 'bi-hourglass-split', 'Awaiting student verification', 'summary-not-scanned', 'summaryNotscanned']
         ] as [$key, $label, $icon, $note, $class, $elementId])
             <div class="summary-card {{ $class }}">
                 <div class="summary-card-top">
                     <span class="summary-label">{{ $label }}</span>
+
                     <span class="summary-icon">
-                        <i class="bi bi-{{ $icon }}"></i>
+                        <i class="bi {{ $icon }}"></i>
                     </span>
                 </div>
 
@@ -806,9 +1060,10 @@
         @endforeach
     </div>
 
+    {{-- CLASS ATTENDANCE RECORDS --}}
     <div class="management-card">
         <div class="management-card-header">
-            <div class="d-flex align-items-center gap-3">
+            <div class="management-card-heading">
                 <div class="section-icon">
                     <i class="bi bi-list-check"></i>
                 </div>
@@ -821,9 +1076,8 @@
                 </div>
             </div>
 
-            <span class="badge rounded-pill bg-light text-dark border px-3 py-2"
-                  style="font-size:13px;">
-                <i class="bi bi-arrow-repeat me-1"></i>
+            <span class="auto-refresh-badge">
+                <i class="bi bi-arrow-repeat"></i>
                 Auto-refresh enabled
             </span>
         </div>
@@ -834,6 +1088,7 @@
             ])
         </div>
     </div>
+
 </div>
 
 {{-- STUDENT ATTENDANCE RESULT MODAL --}}
@@ -848,8 +1103,7 @@
 
             <div class="credential-header">
                 <div class="d-flex align-items-center gap-3">
-                    <div class="hero-icon"
-                         style="width:43px;height:43px;font-size:20px;border-radius:12px;">
+                    <div class="modal-hero-icon">
                         <i class="bi bi-person-vcard"></i>
                     </div>
 
@@ -857,6 +1111,7 @@
                         <div class="credential-header-title" id="attendanceResultModalLabel">
                             STUDENT ATTENDANCE CREDENTIAL
                         </div>
+
                         <div class="credential-header-subtitle">
                             Identity verification and attendance record
                         </div>
@@ -870,11 +1125,13 @@
             </div>
 
             <div class="credential-body">
+
                 <div class="credential-institution">
                     <div>
                         <div class="credential-institution-name">
                             Automatic Student Attendance System
                         </div>
+
                         <div class="credential-institution-caption">
                             Official attendance verification record
                         </div>
@@ -972,6 +1229,7 @@
                         <i class="bi bi-info-circle me-1"></i>
                         Verification Message:
                     </strong>
+
                     <span id="resultReasonText"></span>
                 </div>
             </div>
@@ -988,6 +1246,7 @@
                     Close
                 </button>
             </div>
+
         </div>
     </div>
 </div>
@@ -1164,6 +1423,7 @@ document.addEventListener('DOMContentLoaded', function () {
             icon.innerHTML = '<i class="bi bi-x-lg"></i>';
 
             setText('resultHeading', 'IDENTITY VERIFICATION FAILED');
+
             setText(
                 'resultDescription',
                 'The submitted RFID and fingerprint verification was not accepted.'
@@ -1452,6 +1712,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 'monitoringStatusDescription',
                 'Class rosters and attendance verification results are updating automatically.'
             );
+
         } catch (error) {
             setText('monitoringConnectionText', 'Connection issue');
 
@@ -1461,6 +1722,7 @@ document.addEventListener('DOMContentLoaded', function () {
             );
 
             console.error('Monitoring feed error:', error);
+
         } finally {
             feedInProgress = false;
         }

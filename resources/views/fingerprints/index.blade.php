@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Fingerprint Management')
@@ -31,14 +30,17 @@
     }
 
     .hero-icon {
-        width: 58px;
-        height: 58px;
-        border-radius: 17px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(255,255,255,.13);
-        font-size: 27px;
+        background: transparent;
+        color: #f4c99f;
+        font-size: 30px;
         flex-shrink: 0;
     }
 
@@ -73,15 +75,17 @@
     }
 
     .section-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(232,121,36,.10);
-        color: #e87924;
-        font-size: 19px;
+        background: transparent;
+        color: #e9b98f;
+        font-size: 25px;
         flex-shrink: 0;
     }
 
@@ -275,17 +279,69 @@
     .management-actions {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
     }
 
     .management-actions .btn {
-        width: 32px;
-        height: 32px;
-        padding: 0;
+        width: auto;
+        min-width: 0;
+        height: auto;
+        padding: 5px 6px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         border-radius: 8px;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        font-size: 16px;
+        line-height: 1;
+        transition: background-color .15s ease, color .15s ease, transform .15s ease;
+    }
+
+    .management-actions .btn:hover:not(:disabled),
+    .management-actions .btn:focus:not(:disabled) {
+        transform: translateY(-1px);
+    }
+
+    .management-actions .btn-outline-secondary {
+        color: #7c8b9e !important;
+    }
+
+    .management-actions .btn-outline-secondary:hover:not(:disabled),
+    .management-actions .btn-outline-secondary:focus:not(:disabled) {
+        color: #55657a !important;
+        background: rgba(124, 139, 158, .15) !important;
+    }
+
+    .management-actions .btn-outline-primary {
+        color: #5c9cf5 !important;
+    }
+
+    .management-actions .btn-outline-primary:hover:not(:disabled),
+    .management-actions .btn-outline-primary:focus:not(:disabled) {
+        color: #2f7ae5 !important;
+        background: rgba(92, 156, 245, .16) !important;
+    }
+
+    .management-actions .btn-outline-danger {
+        color: #eb737d !important;
+    }
+
+    .management-actions .btn-outline-danger:hover:not(:disabled),
+    .management-actions .btn-outline-danger:focus:not(:disabled) {
+        color: #d64552 !important;
+        background: rgba(235, 115, 125, .16) !important;
+    }
+
+    .management-actions .btn-outline-success {
+        color: #52be88 !important;
+    }
+
+    .management-actions .btn-outline-success:hover:not(:disabled),
+    .management-actions .btn-outline-success:focus:not(:disabled) {
+        color: #299e63 !important;
+        background: rgba(82, 190, 136, .16) !important;
     }
 
     .management-empty {

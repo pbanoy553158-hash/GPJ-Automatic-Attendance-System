@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -20,9 +22,6 @@ class StudentController extends Controller
 
         /*
          * Repair credentials belonging to previously archived students.
-         *
-         * This also fixes archived students whose credentials remained
-         * active before the archive synchronization was implemented.
          */
         if ($showArchived) {
             DB::transaction(function () {
@@ -132,7 +131,18 @@ class StudentController extends Controller
         }
 
         try {
-            Student::create($validated);
+            $student = DB::transaction(function () use ($validated) {
+                $student = Student::create($validated);
+
+                $this->logStudentActivity(
+                    action: 'created',
+                    student: $student,
+                    description: "Registered student: {$this->studentName($student)}",
+                    newValues: $this->studentAuditValues($student)
+                );
+
+                return $student;
+            });
         } catch (Throwable $e) {
             if (!empty($validated['photo_path'])) {
                 Storage::disk('public')->delete($validated['photo_path']);
@@ -226,7 +236,34 @@ class StudentController extends Controller
         }
 
         try {
-            $student->update($validated);
+            DB::transaction(function () use (
+                $student,
+                $validated
+            ) {
+                $student->refresh();
+
+                $oldValues = $this->studentAuditValues(
+                    $student,
+                    array_keys($validated)
+                );
+
+                $student->update($validated);
+
+                $student->refresh();
+
+                $newValues = $this->studentAuditValues(
+                    $student,
+                    array_keys($validated)
+                );
+
+                $this->logStudentActivity(
+                    action: 'updated',
+                    student: $student,
+                    description: "Updated student information: {$this->studentName($student)}",
+                    oldValues: $oldValues,
+                    newValues: $newValues
+                );
+            });
         } catch (Throwable $e) {
             if ($newPhotoPath) {
                 Storage::disk('public')->delete($newPhotoPath);
@@ -254,10 +291,11 @@ class StudentController extends Controller
     public function destroy(Student $student)
     {
         DB::transaction(function () use ($student) {
-
             $lockedStudent = Student::whereKey($student->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            $studentValues = $this->studentAuditValues($lockedStudent);
 
             /*
              * Deactivate active RFID and fingerprint credentials.
@@ -266,9 +304,20 @@ class StudentController extends Controller
             $this->deactivateStudentCredentials($lockedStudent->id);
 
             /*
-             * Soft-delete the student only after credential updates.
+             * Soft-delete the student.
              */
             $lockedStudent->delete();
+
+            $this->logStudentActivity(
+                action: 'archived',
+                student: $lockedStudent,
+                description: "Archived student: {$this->studentName($lockedStudent)}. Active RFID and fingerprint credentials were also deactivated.",
+                oldValues: $studentValues,
+                newValues: [
+                    'status' => 'archived',
+                    'credentials' => 'Active credentials deactivated',
+                ]
+            );
         });
 
         return redirect()
@@ -286,14 +335,15 @@ class StudentController extends Controller
     public function restore($id)
     {
         DB::transaction(function () use ($id) {
-
             $student = Student::onlyTrashed()
                 ->whereKey($id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $studentValues = $this->studentAuditValues($student);
+
             /*
-             * Ensure any credentials that remained active during
+             * Ensure credentials that remained active during
              * an earlier archive are properly marked before restoring.
              */
             $this->deactivateStudentCredentials($student->id);
@@ -333,6 +383,21 @@ class StudentController extends Controller
                     'student_archive_deactivated' => false,
                     'updated_at' => $now,
                 ]);
+
+            $this->logStudentActivity(
+                action: 'restored',
+                student: $student,
+                description: "Restored student: {$this->studentName($student)}. Automatically archive-deactivated credentials were reactivated.",
+                oldValues: [
+                    ...$studentValues,
+                    'status' => 'archived',
+                ],
+                newValues: [
+                    ...$this->studentAuditValues($student),
+                    'status' => 'active',
+                    'credentials' => 'Automatically archive-deactivated credentials reactivated',
+                ]
+            );
         });
 
         return redirect()
@@ -409,5 +474,83 @@ class StudentController extends Controller
                 'student_archive_deactivated' => true,
                 'updated_at' => $now,
             ]);
+    }
+
+    /**
+     * Prepare student information for audit records.
+     */
+    private function studentAuditValues(
+        Student $student,
+        ?array $fields = null
+    ): array {
+        $values = [
+            'student_id' => $student->student_id,
+            'first_name' => $student->first_name,
+            'middle_name' => $student->middle_name,
+            'last_name' => $student->last_name,
+            'gender' => $student->gender,
+            'date_of_birth' => $student->date_of_birth,
+            'course' => $student->course,
+            'year_level' => $student->year_level,
+            'email' => $student->email,
+            'contact_number' => $student->contact_number,
+            'enrollment_status' => $student->enrollment_status,
+            'registration_date' => $student->registration_date,
+            'photo_path' => $student->photo_path,
+        ];
+
+        if ($fields !== null) {
+            return array_intersect_key(
+                $values,
+                array_flip($fields)
+            );
+        }
+
+        return $values;
+    }
+
+    /**
+     * Get the student's display name.
+     */
+    private function studentName(Student $student): string
+    {
+        $name = trim(implode(' ', array_filter([
+            $student->first_name,
+            $student->middle_name,
+            $student->last_name,
+        ])));
+
+        return $name !== '' ? $name : 'Unknown Student';
+    }
+
+    /**
+     * Save a student activity to the audit_logs table.
+     *
+     * Audit failures are reported without interrupting
+     * the main student operation.
+     */
+    private function logStudentActivity(
+        string $action,
+        Student $student,
+        string $description,
+        array $oldValues = [],
+        array $newValues = []
+    ): void {
+        try {
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => $action,
+                'module' => 'Students',
+                'record_type' => class_basename($student),
+                'record_id' => $student->getKey(),
+                'description' => $description,
+                'old_values' => $oldValues ?: null,
+                'new_values' => $newValues ?: null,
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

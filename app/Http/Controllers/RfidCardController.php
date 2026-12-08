@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\RfidCard;
 use App\Models\Student;
@@ -10,10 +11,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Database\QueryException;
+use Throwable;
 
 class RfidCardController extends Controller
 {
@@ -164,14 +167,14 @@ class RfidCardController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($validated, $uid) {
+            $rfid = DB::transaction(function () use ($validated, $uid) {
                 if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
                     throw new \RuntimeException(
                         'The selected student is archived or inactive.'
                     );
                 }
 
-                RfidCard::create([
+                $card = RfidCard::create([
                     'student_id' => $validated['student_id'],
                     'uid' => $uid,
                     'status' => 'active',
@@ -179,6 +182,16 @@ class RfidCardController extends Controller
                     'deactivated_at' => null,
                     'student_archive_deactivated' => false,
                 ]);
+
+                $this->writeAuditLog(
+                    'create',
+                    $card,
+                    null,
+                    $this->rfidAuditValues($card),
+                    'Registered a new RFID card and assigned it to a student.'
+                );
+
+                return $card;
             });
         } catch (QueryException $e) {
             report($e);
@@ -244,6 +257,7 @@ class RfidCardController extends Controller
             'Cache-Control',
             'no-store, no-cache, must-revalidate, max-age=0'
         );
+
         $response->headers->set('Pragma', 'no-cache');
         $response->headers->set('Expires', '0');
 
@@ -387,6 +401,10 @@ class RfidCardController extends Controller
                 $uid,
                 $newStatus
             ) {
+                $rfid->refresh();
+
+                $oldValues = $this->rfidAuditValues($rfid);
+
                 $student = Student::withTrashed()
                     ->lockForUpdate()
                     ->find($validated['student_id']);
@@ -409,10 +427,18 @@ class RfidCardController extends Controller
                         ? ($rfid->deactivated_at ?? now())
                         : null,
 
-                    // Manual changes must not be mistaken for
-                    // automatic student-archive deactivation.
                     'student_archive_deactivated' => false,
                 ]);
+
+                $rfid->refresh();
+
+                $this->writeAuditLog(
+                    'update',
+                    $rfid,
+                    $oldValues,
+                    $this->rfidAuditValues($rfid),
+                    'Updated RFID card information, student assignment, or status.'
+                );
             });
         } catch (QueryException $e) {
             report($e);
@@ -453,11 +479,25 @@ class RfidCardController extends Controller
                 ->with('info', 'This RFID card is already inactive.');
         }
 
-        $rfid->update([
-            'status' => 'inactive',
-            'deactivated_at' => now(),
-            'student_archive_deactivated' => false,
-        ]);
+        DB::transaction(function () use ($rfid) {
+            $oldValues = $this->rfidAuditValues($rfid);
+
+            $rfid->update([
+                'status' => 'inactive',
+                'deactivated_at' => now(),
+                'student_archive_deactivated' => false,
+            ]);
+
+            $rfid->refresh();
+
+            $this->writeAuditLog(
+                'deactivate',
+                $rfid,
+                $oldValues,
+                $this->rfidAuditValues($rfid),
+                'Manually deactivated an RFID card. Its registration history was retained.'
+            );
+        });
 
         return redirect()
             ->route('rfid.index', ['status' => 'inactive'])
@@ -494,15 +534,75 @@ class RfidCardController extends Controller
                 );
         }
 
-        $rfid->update([
-            'status' => 'active',
-            'deactivated_at' => null,
-            'student_archive_deactivated' => false,
-        ]);
+        DB::transaction(function () use ($rfid) {
+            $oldValues = $this->rfidAuditValues($rfid);
+
+            $rfid->update([
+                'status' => 'active',
+                'deactivated_at' => null,
+                'student_archive_deactivated' => false,
+            ]);
+
+            $rfid->refresh();
+
+            $this->writeAuditLog(
+                'activate',
+                $rfid,
+                $oldValues,
+                $this->rfidAuditValues($rfid),
+                'Reactivated an RFID card.'
+            );
+        });
 
         return redirect()
             ->route('rfid.index', ['status' => 'active'])
             ->with('success', 'RFID card reactivated successfully.');
+    }
+
+    /**
+     * Prepare RFID information for audit records.
+     */
+    private function rfidAuditValues(RfidCard $rfid): array
+    {
+        return [
+            'student_id' => $rfid->student_id,
+            'uid' => $rfid->uid,
+            'status' => $rfid->status,
+            'registered_at' => $rfid->registered_at,
+            'deactivated_at' => $rfid->deactivated_at,
+            'student_archive_deactivated' => (bool) $rfid->student_archive_deactivated,
+        ];
+    }
+
+    /**
+     * Write RFID activity to the audit log.
+     *
+     * Audit failures are reported without interrupting
+     * the main RFID operation.
+     */
+    private function writeAuditLog(
+        string $action,
+        RfidCard $rfid,
+        ?array $oldValues,
+        ?array $newValues,
+        string $description
+    ): void {
+        try {
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => $action,
+                'module' => 'rfid',
+                'record_type' => RfidCard::class,
+                'record_id' => $rfid->id,
+                'description' => $description,
+                'old_values' => $oldValues,
+                'new_values' => $newValues,
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

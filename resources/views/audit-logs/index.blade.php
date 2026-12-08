@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Audit Logs')
@@ -10,6 +11,8 @@
         margin: auto;
     }
 
+    /* HERO */
+
     .management-hero {
         position: relative;
         overflow: hidden;
@@ -20,24 +23,78 @@
         margin-bottom: 22px;
     }
 
+    .management-hero::before {
+        content: "";
+        position: absolute;
+        width: 260px;
+        height: 260px;
+        border: 1px solid rgba(255,255,255,.07);
+        border-radius: 50%;
+        right: -65px;
+        top: -125px;
+        pointer-events: none;
+    }
+
+    .management-hero::after {
+        content: "";
+        position: absolute;
+        width: 190px;
+        height: 190px;
+        border: 30px solid rgba(255,255,255,.045);
+        border-radius: 50%;
+        right: 85px;
+        bottom: -145px;
+        pointer-events: none;
+    }
+
+    .hero-heading {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+    }
+
+    /* Hero icon without background box */
+
+    .hero-icon {
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #f4a259;
+        font-size: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
     .management-hero h2 {
         font-size: 23px;
         font-weight: 750;
-        margin: 0 0 7px;
+        margin: 0 0 5px;
+        letter-spacing: -.35px;
     }
 
     .management-hero p {
         font-size: 13px;
-        color: #cbd5e1;
+        color: rgba(255,255,255,.68);
         margin: 0;
+        line-height: 1.6;
     }
 
+    /* GENERAL CARD */
+
     .management-card {
-        background: #fff;
+        background: var(--bs-body-bg, #fff);
         border: 1px solid #e5e7eb;
         border-radius: 15px;
         padding: 21px;
         margin-bottom: 20px;
+        box-shadow: 0 3px 14px rgba(0,0,0,.035);
     }
 
     .section-heading {
@@ -45,30 +102,29 @@
         align-items: center;
         gap: 11px;
         margin-bottom: 18px;
+        min-width: 0;
     }
 
+    /* Section icons without background boxes */
+
     .section-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 11px;
-        background: #fff1e6;
-        border: 1px solid #fed7aa;
-        color: #c45d16;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #e87924;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 17px;
+        font-size: 22px;
         flex-shrink: 0;
-        opacity: 1;
-        visibility: visible;
     }
 
-    .section-icon i,
-    .section-icon svg {
+    .section-icon i {
         display: inline-block;
-        color: #c45d16;
-        opacity: 1;
-        visibility: visible;
+        color: #e87924;
         line-height: 1;
     }
 
@@ -76,13 +132,14 @@
         font-size: 16px;
         font-weight: 750;
         margin: 0;
-        color: #172033;
+        color: var(--bs-body-color, #172033);
     }
 
     .section-heading p {
         font-size: 12px;
         color: #64748b;
         margin: 3px 0 0;
+        line-height: 1.5;
     }
 
     .result-count {
@@ -92,7 +149,7 @@
         white-space: nowrap;
     }
 
-    /* Search and Filters */
+    /* SEARCH AND FILTERS */
 
     .filter-grid {
         display: grid;
@@ -129,7 +186,7 @@
     .filter-field input:focus,
     .filter-field select:focus {
         border-color: #e87924;
-        box-shadow: 0 0 0 3px rgba(232, 121, 36, .12);
+        box-shadow: 0 0 0 3px rgba(232,121,36,.12);
     }
 
     .filter-actions {
@@ -174,7 +231,7 @@
         color: #334155;
     }
 
-    /* Table */
+    /* TABLE */
 
     .table-wrap {
         overflow-x: auto;
@@ -259,7 +316,7 @@
         white-space: nowrap;
     }
 
-    /* Empty State */
+    /* EMPTY STATE */
 
     .empty-state {
         text-align: center;
@@ -285,7 +342,7 @@
         margin: 0;
     }
 
-    /* Pagination */
+    /* PAGINATION */
 
     .pagination-container {
         display: flex;
@@ -349,6 +406,8 @@
         background: #f8fafc;
     }
 
+    /* RESPONSIVE */
+
     @media(max-width: 1100px) {
         .filter-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -362,6 +421,14 @@
     @media(max-width: 767px) {
         .management-hero {
             padding: 22px;
+        }
+
+        .hero-icon {
+            font-size: 26px;
+        }
+
+        .management-hero h2 {
+            font-size: 19px;
         }
 
         .management-card {
@@ -387,7 +454,7 @@
 
         .result-count {
             width: 100%;
-            margin-left: 53px;
+            margin-left: 33px;
         }
 
         .pagination-container {
@@ -404,21 +471,30 @@
 
 <div class="management-page">
 
-    {{-- Page Header --}}
+    {{-- PAGE HEADER --}}
     <div class="management-hero">
-        <h2>Audit Logs</h2>
-        <p>
-            Monitor user activities and keep track of important changes
-            made throughout the attendance system.
-        </p>
+        <div class="hero-heading">
+            <div class="hero-icon">
+                <i class="bi bi-shield-check"></i>
+            </div>
+
+            <div>
+                <h2>Audit Logs</h2>
+
+                <p>
+                    Monitor user activities and keep track of important changes
+                    made throughout the attendance system.
+                </p>
+            </div>
+        </div>
     </div>
 
-    {{-- Search and Filters --}}
+    {{-- SEARCH AND FILTERS --}}
     <div class="management-card">
 
         <div class="section-heading">
             <div class="section-icon" aria-hidden="true">
-                <i class="fas fa-filter"></i>
+                <i class="bi bi-funnel"></i>
             </div>
 
             <div>
@@ -478,11 +554,12 @@
 
                 <div class="filter-actions">
                     <button type="submit" class="btn-orange">
-                        <i class="fas fa-search mr-1"></i>
+                        <i class="bi bi-search me-1"></i>
                         Search
                     </button>
 
                     <a href="{{ route('audit-logs.index') }}" class="btn-light">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>
                         Reset
                     </a>
                 </div>
@@ -491,12 +568,12 @@
         </form>
     </div>
 
-    {{-- Audit Records --}}
+    {{-- AUDIT RECORDS --}}
     <div class="management-card">
 
         <div class="section-heading">
             <div class="section-icon" aria-hidden="true">
-                <i class="fas fa-history"></i>
+                <i class="bi bi-clock-history"></i>
             </div>
 
             <div>
@@ -523,7 +600,7 @@
                             <th>Module</th>
                             <th>Description</th>
                             <th>Record</th>
-                            <th>Date & Time</th>
+                            <th>Date &amp; Time</th>
                         </tr>
                     </thead>
 
@@ -531,7 +608,7 @@
                         @foreach($logs as $log)
                             <tr>
 
-                                {{-- User --}}
+                                {{-- USER --}}
                                 <td>
                                     <span class="user-name">
                                         {{ $log->user?->name ?? 'System / Deleted User' }}
@@ -544,14 +621,14 @@
                                     @endif
                                 </td>
 
-                                {{-- Action --}}
+                                {{-- ACTION --}}
                                 <td>
                                     <span class="action-badge">
                                         {{ ucfirst(str_replace('_', ' ', $log->action)) }}
                                     </span>
                                 </td>
 
-                                {{-- Module --}}
+                                {{-- MODULE --}}
                                 <td>
                                     @if($log->module)
                                         <span class="module-badge">
@@ -562,12 +639,12 @@
                                     @endif
                                 </td>
 
-                                {{-- Description --}}
+                                {{-- DESCRIPTION --}}
                                 <td class="description-cell">
                                     {{ $log->description ?: 'No description provided.' }}
                                 </td>
 
-                                {{-- Record --}}
+                                {{-- RECORD --}}
                                 <td>
                                     @if($log->record_type || $log->record_id)
                                         <span class="user-name">
@@ -584,7 +661,7 @@
                                     @endif
                                 </td>
 
-                                {{-- Date and Time --}}
+                                {{-- DATE AND TIME --}}
                                 <td>
                                     @if($log->created_at)
                                         <span class="date-text">
@@ -606,7 +683,7 @@
                 </table>
             </div>
 
-            {{-- Pagination --}}
+            {{-- PAGINATION --}}
             <div class="pagination-container">
 
                 <div class="pagination-info">
@@ -627,8 +704,9 @@
 
         @else
 
+            {{-- EMPTY STATE --}}
             <div class="empty-state">
-                <i class="fas fa-clipboard-list"></i>
+                <i class="bi bi-clipboard-x"></i>
 
                 <h4>No Audit Records Found</h4>
 

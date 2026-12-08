@@ -1,8 +1,7 @@
-
 @extends('layouts.app')
 
-@section('title', 'Completed Class Attendance')
-@section('page-heading', 'Completed Class Attendance')
+@section('title', 'Class Attendance Details')
+@section('page-heading', 'Class Attendance Details')
 
 @section('content')
 <style>
@@ -14,11 +13,36 @@
     .management-hero {
         position: relative;
         overflow: hidden;
-        padding: 28px;
+        padding: 27px;
         border-radius: 20px;
         background: linear-gradient(120deg, #172033, #263b59);
         color: #fff;
-        margin-bottom: 22px;
+        margin-bottom: 20px;
+    }
+
+    .management-hero::after {
+        content: "";
+        position: absolute;
+        width: 230px;
+        height: 230px;
+        border: 35px solid rgba(255,255,255,.055);
+        border-radius: 50%;
+        right: -55px;
+        top: -100px;
+        pointer-events: none;
+    }
+
+    .hero-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: rgba(255,255,255,.13);
+        color: #f4a259;
+        font-size: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
     }
 
     .management-hero h2 {
@@ -28,9 +52,24 @@
     }
 
     .management-hero p {
-        font-size: 13px;
         color: #cbd5e1;
+        font-size: 13px;
         margin: 0;
+    }
+
+    .management-breadcrumb {
+        font-size: 13px;
+        color: var(--bs-secondary-color);
+        margin-bottom: 20px;
+    }
+
+    .management-breadcrumb a {
+        color: #e87924;
+        text-decoration: none;
+    }
+
+    .management-breadcrumb a:hover {
+        text-decoration: underline;
     }
 
     .management-card {
@@ -39,6 +78,85 @@
         border-radius: 15px;
         padding: 21px;
         margin-bottom: 20px;
+    }
+
+    .class-info-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 13px;
+        margin-top: 20px;
+        position: relative;
+        z-index: 1;
+    }
+
+    .info-item {
+        padding: 13px;
+        background: rgba(255,255,255,.08);
+        border: 1px solid rgba(255,255,255,.14);
+        border-radius: 10px;
+    }
+
+    .info-item label {
+        display: block;
+        color: #cbd5e1;
+        font-size: 10px;
+        font-weight: 750;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+    }
+
+    .info-item strong {
+        color: #fff;
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .summary-card {
+        padding: 17px;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 13px;
+    }
+
+    .summary-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .summary-card span {
+        display: block;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    .summary-card-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: rgba(232,121,36,.10);
+        color: #e87924;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        flex-shrink: 0;
+    }
+
+    .summary-card strong {
+        color: #172033;
+        font-size: 24px;
+        font-weight: 800;
     }
 
     .section-heading {
@@ -52,7 +170,7 @@
         width: 42px;
         height: 42px;
         border-radius: 11px;
-        background: #fff1e6;
+        background: rgba(232,121,36,.10);
         color: #e87924;
         display: flex;
         align-items: center;
@@ -64,59 +182,88 @@
     .section-heading h3 {
         font-size: 16px;
         font-weight: 750;
-        margin: 0;
         color: #172033;
+        margin: 0;
     }
 
     .section-heading p {
-        font-size: 12px;
         color: #64748b;
+        font-size: 12px;
         margin: 3px 0 0;
     }
 
-    /* Filter Layout */
-    .filter-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-        align-items: end;
-        gap: 14px;
+    .table-wrap {
+        overflow-x: auto;
     }
 
-    .filter-field {
-        min-width: 0;
-    }
-
-    .filter-field label {
-        display: block;
-        font-size: 12px;
-        font-weight: 700;
-        color: #475569;
-        margin-bottom: 7px;
-    }
-
-    .filter-field select {
+    .attendance-table {
         width: 100%;
-        height: 42px;
-        border: 1px solid #dbe1e8;
-        border-radius: 9px;
-        padding: 0 12px;
-        font-size: 13px;
-        color: #334155;
-        background: #fff;
-        outline: none;
-        transition: border-color .2s, box-shadow .2s;
+        min-width: 850px;
+        border-collapse: collapse;
     }
 
-    .filter-field select:focus {
-        border-color: #e87924;
-        box-shadow: 0 0 0 3px rgba(232, 121, 36, .12);
+    .attendance-table th {
+        padding: 13px 12px;
+        background: #f8fafc;
+        color: #64748b;
+        text-align: left;
+        text-transform: uppercase;
+        font-size: 11px;
+        letter-spacing: .04em;
+        font-weight: 750;
+        border-bottom: 1px solid #e5e7eb;
     }
 
-    .filter-actions {
-        display: flex;
+    .attendance-table td {
+        padding: 13px 12px;
+        border-bottom: 1px solid #edf0f4;
+        color: #475569;
+        font-size: 12px;
+    }
+
+    .attendance-table tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .student-name {
+        font-size: 12px;
+        font-weight: 750;
+        color: #172033;
+    }
+
+    .status-badge {
+        display: inline-flex;
         align-items: center;
-        gap: 9px;
-        padding-bottom: 1px;
+        gap: 5px;
+        padding: 5px 9px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 750;
+    }
+
+    .status-present {
+        color: #15803d;
+        background: #dcfce7;
+    }
+
+    .status-late {
+        color: #b45309;
+        background: #fef3c7;
+    }
+
+    .status-absent {
+        color: #b91c1c;
+        background: #fee2e2;
+    }
+
+    .status-excused {
+        color: #0369a1;
+        background: #e0f2fe;
+    }
+
+    .status-other {
+        color: #475569;
+        background: #f1f5f9;
     }
 
     .btn-orange,
@@ -124,21 +271,18 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 42px;
+        gap: 6px;
+        min-height: 39px;
         padding: 0 16px;
         border-radius: 9px;
         font-size: 12px;
         font-weight: 700;
         text-decoration: none;
-        border: 0;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: background .2s, transform .2s;
     }
 
     .btn-orange {
-        color: #fff;
         background: #e87924;
+        color: #fff;
     }
 
     .btn-orange:hover {
@@ -147,8 +291,9 @@
     }
 
     .btn-light {
-        color: #475569;
         background: #f1f5f9;
+        color: #475569;
+        border: 1px solid #e2e8f0;
     }
 
     .btn-light:hover {
@@ -156,396 +301,253 @@
         color: #334155;
     }
 
-    .result-count {
+    .session-note {
         font-size: 12px;
         color: #64748b;
-        margin-left: auto;
-        white-space: nowrap;
-    }
-
-    .table-wrap {
-        overflow-x: auto;
-        width: 100%;
-    }
-
-    .history-table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 1050px;
-    }
-
-    .history-table th {
-        background: #f8fafc;
-        color: #64748b;
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-        font-weight: 750;
-        padding: 13px 12px;
-        text-align: center;
-        vertical-align: middle;
-        border-bottom: 1px solid #e5e7eb;
-        white-space: nowrap;
-    }
-
-    .history-table td {
-        padding: 14px 12px;
-        font-size: 12px;
-        color: #475569;
-        border-bottom: 1px solid #edf0f4;
-        vertical-align: middle;
-    }
-
-    .history-table tr:last-child td {
-        border-bottom: 0;
-    }
-
-    .class-name {
-        font-weight: 750;
-        color: #172033;
-        font-size: 13px;
-    }
-
-    .sub-text {
-        display: block;
-        font-size: 11px;
-        color: #94a3b8;
-        margin-top: 4px;
-    }
-
-    .time-schedule {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 7px 10px;
-        border-radius: 8px;
-        background: #fff7ed;
-        color: #c45d16;
-        font-size: 12px;
-        font-weight: 750;
-        white-space: nowrap;
-    }
-
-    .time-schedule i {
-        font-size: 11px;
-    }
-
-    .session-count {
-        display: inline-flex;
-        padding: 5px 9px;
-        border-radius: 20px;
-        background: #f1f5f9;
-        color: #475569;
-        font-size: 11px;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    .status-ended {
-        display: inline-flex;
-        padding: 5px 9px;
-        border-radius: 20px;
-        background: #dcfce7;
-        color: #15803d;
-        font-size: 11px;
-        font-weight: 700;
+        margin-top: 14px;
     }
 
     .empty-state {
+        padding: 35px 15px;
         text-align: center;
-        padding: 45px 20px;
         color: #64748b;
+        font-size: 13px;
     }
 
-    .empty-state i {
-        font-size: 30px;
-        color: #cbd5e1;
-        margin-bottom: 10px;
-    }
-
-    .empty-state h4 {
-        font-size: 15px;
-        font-weight: 750;
-        color: #334155;
-        margin-bottom: 5px;
-    }
-
-    .empty-state p {
-        font-size: 12px;
-        margin: 0;
-    }
-
-    /* Responsive */
-    @media(max-width: 900px) {
-        .filter-grid {
+    @media(max-width: 1000px) {
+        .class-info-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .filter-actions {
-            grid-column: 1 / -1;
-            justify-content: flex-start;
+        .summary-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
         }
     }
 
-    @media(max-width: 767px) {
-        .management-hero {
-            padding: 22px;
+    @media(max-width: 600px) {
+        .class-info-grid,
+        .summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
         .management-card {
-            padding: 16px;
-        }
-
-        .filter-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .filter-actions {
-            grid-column: auto;
-            flex-wrap: wrap;
-        }
-
-        .filter-actions .btn-orange,
-        .filter-actions .btn-light {
-            flex: 1;
-        }
-
-        .section-heading {
-            flex-wrap: wrap;
-        }
-
-        .result-count {
-            width: 100%;
-            margin-left: 53px;
+            padding: 15px;
         }
     }
 </style>
 
+@php
+    $statusClass = function ($status) {
+        return match (strtolower($status)) {
+            'present' => 'status-present',
+            'late' => 'status-late',
+            'absent' => 'status-absent',
+            'excused' => 'status-excused',
+            default => 'status-other',
+        };
+    };
+
+    $statusIcon = function ($status) {
+        return match (strtolower($status)) {
+            'present' => 'bi-check-circle-fill',
+            'late' => 'bi-clock-history',
+            'absent' => 'bi-x-circle-fill',
+            'excused' => 'bi-file-earmark-check-fill',
+            default => 'bi-dash-circle',
+        };
+    };
+@endphp
+
 <div class="management-page">
 
-    {{-- Page Header --}}
     <div class="management-hero">
-        <h2>Completed Class Attendance</h2>
-        <p>
-            View and manage completed class attendance records by classroom
-            and schedule.
-        </p>
-    </div>
-
-    {{-- Filters --}}
-    <div class="management-card">
-        <div class="section-heading">
-            <div class="section-icon">
-                <i class="fas fa-filter"></i>
+        <div class="d-flex align-items-center gap-3 position-relative" style="z-index:1;">
+            <div class="hero-icon">
+                <i class="bi bi-clipboard2-check"></i>
             </div>
 
             <div>
-                <h3>Choose Class</h3>
-                <p>Find completed attendance records using the classroom and schedule.</p>
-            </div>
-        </div>
-
-        <form method="GET" action="{{ route('monitoring.past') }}">
-            <div class="filter-grid">
-
-                {{-- Classroom Filter --}}
-                <div class="filter-field">
-                    <label for="classroom">Classroom / Room</label>
-
-                    <select name="classroom" id="classroom">
-                        <option value="">All Classrooms</option>
-
-                        @foreach($classrooms as $classroom)
-                            <option
-                                value="{{ $classroom }}"
-                                @selected((string)($filters['classroom'] ?? '') === (string)$classroom)
-                            >
-                                {{ $classroom }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                {{-- Schedule Filter --}}
-                <div class="filter-field">
-                    <label for="schedule_id">Schedule</label>
-
-                    <select name="schedule_id" id="schedule_id">
-                        <option value="">All Schedules</option>
-
-                        @foreach($schedules as $schedule)
-                            <option
-                                value="{{ $schedule->id }}"
-                                @selected((string)($filters['schedule_id'] ?? '') === (string)$schedule->id)
-                            >
-                                {{ $schedule->name }}
-
-                                @if($schedule->year_level)
-                                    · {{ $schedule->year_level }}
-                                @endif
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                {{-- Filter Buttons --}}
-                <div class="filter-actions">
-                    <button type="submit" class="btn-orange">
-                        <i class="fas fa-search mr-1"></i>
-                        Find Records
-                    </button>
-
-                    <a
-                        href="{{ route('monitoring.past') }}"
-                        class="btn-light"
-                    >
-                        <i class="fas fa-undo mr-1"></i>
-                        Reset
-                    </a>
-                </div>
-
-            </div>
-        </form>
-    </div>
-
-    {{-- Attendance Records --}}
-    <div class="management-card">
-        <div class="section-heading">
-            <div class="section-icon">
-                <i class="fas fa-clipboard-list"></i>
-            </div>
-
-            <div>
-                <h3>Class Attendance Records</h3>
+                <h2>{{ $schedule->name }} — Class Attendance</h2>
                 <p>
-                    Each row represents one class and attendance date.
-                    Open a record to see the entire student roster.
+                    Complete student attendance list for the selected class and date.
                 </p>
             </div>
-
-            <span class="result-count">
-                {{ $classGroups->count() }} class record(s)
-            </span>
         </div>
 
-        @if($classGroups->isNotEmpty())
+        <div class="class-info-grid">
+            <div class="info-item">
+                <label><i class="bi bi-door-open me-1"></i>Classroom</label>
+                <strong>{{ $schedule->classroom ?: 'Not Assigned' }}</strong>
+            </div>
 
+            <div class="info-item">
+                <label><i class="bi bi-mortarboard me-1"></i>Course</label>
+                <strong>{{ $schedule->course ?: 'Not Specified' }}</strong>
+            </div>
+
+            <div class="info-item">
+                <label><i class="bi bi-bar-chart-steps me-1"></i>Year Level</label>
+                <strong>{{ $schedule->year_level ?: '—' }}</strong>
+            </div>
+
+            <div class="info-item">
+                <label><i class="bi bi-calendar3 me-1"></i>Attendance Date</label>
+                <strong>{{ $date->format('M d, Y') }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="management-breadcrumb">
+        <i class="bi bi-house-door me-1"></i>
+        <a href="{{ route('dashboard') }}">Dashboard</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <a href="{{ route('monitoring.index') }}">Classroom Attendance</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <a href="{{ route('monitoring.past') }}">Completed Class Attendance</a>
+        <i class="bi bi-chevron-right mx-2"></i>
+        <span class="fw-semibold text-body">Class Attendance Details</span>
+    </div>
+
+    <div class="summary-grid">
+        <div class="summary-card">
+            <div class="summary-card-top">
+                <span>Total Students</span>
+                <span class="summary-card-icon"><i class="bi bi-people"></i></span>
+            </div>
+            <strong>{{ $summary['total'] }}</strong>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-card-top">
+                <span>Present</span>
+                <span class="summary-card-icon"><i class="bi bi-check-circle"></i></span>
+            </div>
+            <strong>{{ $summary['present'] }}</strong>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-card-top">
+                <span>Late</span>
+                <span class="summary-card-icon"><i class="bi bi-clock-history"></i></span>
+            </div>
+            <strong>{{ $summary['late'] }}</strong>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-card-top">
+                <span>Absent</span>
+                <span class="summary-card-icon"><i class="bi bi-x-circle"></i></span>
+            </div>
+            <strong>{{ $summary['absent'] }}</strong>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-card-top">
+                <span>Excused</span>
+                <span class="summary-card-icon"><i class="bi bi-file-earmark-check"></i></span>
+            </div>
+            <strong>{{ $summary['excused'] }}</strong>
+        </div>
+    </div>
+
+    <div class="management-card">
+        <div class="section-heading">
+            <div class="section-icon">
+                <i class="bi bi-people"></i>
+            </div>
+
+            <div>
+                <h3>Complete Student Attendance List</h3>
+                <p>
+                    All students assigned to this schedule and their attendance
+                    for {{ $date->format('F d, Y') }}.
+                </p>
+            </div>
+        </div>
+
+        @if($students->isNotEmpty())
             <div class="table-wrap">
-                <table class="history-table">
-
+                <table class="attendance-table">
                     <thead>
                         <tr>
-                            <th>Class / Schedule</th>
-                            <th>Classroom</th>
-                            <th>Time Schedule</th>
-                            <th>Course</th>
-                            <th>Year Level</th>
-                            <th>Attendance Date</th>
-                            <th>Sessions</th>
+                            <th>#</th>
+                            <th>Student</th>
+                            <th>Student ID</th>
+                            <th>Time In</th>
+                            <th>Time Out</th>
+                            <th>Verification</th>
                             <th>Status</th>
-                            <th>Action</th>
                         </tr>
                     </thead>
 
                     <tbody>
-                        @foreach($classGroups as $group)
+                        @foreach($students as $index => $student)
+                            @php
+                                $record = $student->monitoring_attendance;
+                                $status = $student->monitoring_status;
+                            @endphp
 
                             <tr>
-                                {{-- Class / Schedule --}}
-                                <td>
-                                    <span class="class-name">
-                                        {{ $group['schedule_name'] }}
-                                    </span>
+                                <td>{{ $index + 1 }}</td>
 
-                                    <span class="sub-text">
-                                        Schedule #{{ $group['schedule_id'] }}
+                                <td>
+                                    <span class="student-name">
+                                        {{ $student->full_name ?: trim(($student->first_name ?? '') . ' ' . ($student->last_name ?? '')) }}
                                     </span>
                                 </td>
 
-                                {{-- Classroom --}}
                                 <td>
-                                    {{ $group['classroom'] }}
+                                    {{ $student->student_id ?: '—' }}
                                 </td>
 
-                                {{-- Time Schedule --}}
                                 <td>
-                                    <span class="time-schedule">
-                                        <i class="far fa-clock"></i>
-                                        {{ $group['time_schedule'] ?? 'Not Set' }}
+                                    {{ $student->monitoring_time_in ?: '—' }}
+                                </td>
+
+                                <td>
+                                    {{ $student->monitoring_time_out ?: '—' }}
+                                </td>
+
+                                <td>
+                                    {{ $record?->verification_method
+                                        ? ucwords(str_replace('_', ' ', $record->verification_method))
+                                        : '—' }}
+                                </td>
+
+                                <td>
+                                    <span class="status-badge {{ $statusClass($status) }}">
+                                        <i class="bi {{ $statusIcon($status) }}"></i>
+                                        {{ $status }}
                                     </span>
-                                </td>
-
-                                {{-- Course --}}
-                                <td>
-                                    {{ $group['course'] }}
-                                </td>
-
-                                {{-- Year Level --}}
-                                <td>
-                                    {{ $group['year_level'] ?: '—' }}
-                                </td>
-
-                                {{-- Attendance Date --}}
-                                <td>
-                                    {{ \Carbon\Carbon::parse($group['attendance_date'])->format('M d, Y') }}
-                                </td>
-
-                                {{-- Sessions --}}
-                                <td>
-                                    <span class="session-count">
-                                        {{ $group['session_count'] }}
-                                        {{ $group['session_count'] === 1 ? 'session' : 'sessions' }}
-                                    </span>
-                                </td>
-
-                                {{-- Status --}}
-                                <td>
-                                    <span class="status-ended">
-                                        Completed
-                                    </span>
-                                </td>
-
-                                {{-- Action --}}
-                                <td>
-                                    <a
-                                        href="{{ route('monitoring.past.show', $group['session']->id) }}"
-                                        class="btn-orange"
-                                    >
-                                        <i class="fas fa-users mr-1"></i>
-                                        View Class List
-                                    </a>
                                 </td>
                             </tr>
-
                         @endforeach
                     </tbody>
-
                 </table>
             </div>
-
         @else
-
             <div class="empty-state">
-                <i class="fas fa-folder-open"></i>
-
-                <h4>No Completed Class Attendance</h4>
-
-                <p>
-                    No completed attendance records match your selected filters.
-                </p>
+                No students are currently assigned to this schedule.
             </div>
-
         @endif
+
+        <div class="session-note">
+            <i class="bi bi-info-circle me-1"></i>
+            This class has {{ $relatedSessions->count() }}
+            completed attendance session(s) recorded on this date.
+            The roster is displayed once for the schedule and date.
+        </div>
     </div>
 
-    {{-- Back Button --}}
-    <div>
-        <a
-            href="{{ route('monitoring.index') }}"
-            class="btn-light"
-        >
-            <i class="fas fa-arrow-left mr-1"></i>
-            Back to Attendance Monitoring
+    <div style="display:flex;gap:9px;flex-wrap:wrap;">
+        <a href="{{ route('monitoring.past') }}" class="btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Back to Class Attendance History
+        </a>
+
+        <a href="{{ route('monitoring.index') }}" class="btn-orange">
+            <i class="bi bi-clipboard2-check"></i>
+            Attendance Monitoring
         </a>
     </div>
 
