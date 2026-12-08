@@ -51,7 +51,7 @@ class DualVerificationService
                 ->where('status', 'active')
                 ->first();
 
-            // Find the active fingerprint registered to this device.
+            // Find the active fingerprint registered to this exact device and slot.
             $fingerprint = FingerprintTemplate::with('student')
                 ->where('device_id', $device->device_id)
                 ->where('template_id', $fingerprintTemplateId)
@@ -94,10 +94,35 @@ class DualVerificationService
             // create another attendance transaction.
             $now = now('Asia/Manila');
 
+            $initialMetadata = [
+                'confidence' => $confidence,
+
+                'identity_verified' => $identityVerified,
+
+                'device_id' => $device->device_id,
+                'fingerprint_template_id' => $fingerprintTemplateId,
+
+                'rfid_student_id' => $card?->student_id,
+                'fingerprint_student_id' => $fingerprint?->student_id,
+
+                'student' => $studentData,
+                'classroom_number' => $classroomNumber,
+
+                'schedule_id' => null,
+                'schedule' => null,
+
+                'attendance_recorded' => false,
+                'action' => 'rejected',
+                'attendance' => null,
+
+                'classroom_automation' => null,
+            ];
+
             $inserted = DB::table('attendance_logs')->insertOrIgnore([
                 'student_id' => $student?->id
                     ?? $card?->student_id
                     ?? $fingerprint?->student_id,
+
                 'device_id' => $device->id,
                 'event_id' => $eventId,
                 'event_type' => 'dual_verification',
@@ -111,25 +136,10 @@ class DualVerificationService
                 'result' => $identityVerified ? 'verified' : 'rejected',
                 'message' => $message,
 
-                'metadata' => json_encode([
-                    'confidence' => $confidence,
-                    'identity_verified' => $identityVerified,
-
-                    'rfid_student_id' => $card?->student_id,
-                    'fingerprint_student_id' => $fingerprint?->student_id,
-
-                    'student' => $studentData,
-                    'classroom_number' => $classroomNumber,
-
-                    'schedule_id' => null,
-                    'schedule' => null,
-
-                    'attendance_recorded' => false,
-                    'action' => 'rejected',
-                    'attendance' => null,
-
-                    'classroom_automation' => null,
-                ], JSON_THROW_ON_ERROR),
+                'metadata' => json_encode(
+                    $initialMetadata,
+                    JSON_THROW_ON_ERROR
+                ),
 
                 'event_at' => $now,
                 'created_at' => $now,
@@ -169,6 +179,8 @@ class DualVerificationService
                     'action' => 'rejected',
                     'message' => $message,
                     'event_id' => $eventId,
+                    'device_id' => $device->device_id,
+                    'fingerprint_template_id' => $fingerprintTemplateId,
                     'classroom_number' => $classroomNumber,
                     'student' => null,
                     'schedule' => null,
@@ -221,6 +233,9 @@ class DualVerificationService
 
                 'identity_verified' => true,
 
+                'device_id' => $device->device_id,
+                'fingerprint_template_id' => $fingerprintTemplateId,
+
                 'rfid_student_id' => $card->student_id,
                 'fingerprint_student_id' => $fingerprint->student_id,
 
@@ -265,6 +280,8 @@ class DualVerificationService
                 'message' => $attendanceMessage,
 
                 'event_id' => $eventId,
+                'device_id' => $device->device_id,
+                'fingerprint_template_id' => $fingerprintTemplateId,
                 'classroom_number' => $classroomNumber,
 
                 'student' => $studentData,
@@ -342,6 +359,12 @@ class DualVerificationService
             'message' => 'This device event has already been processed.',
 
             'event_id' => $eventId,
+
+            'device_id' => $metadata['device_id'] ?? null,
+            'fingerprint_template_id' =>
+                $metadata['fingerprint_template_id']
+                ?? $existingLog->fingerprint_template_id
+                ?? null,
 
             'classroom_number' =>
                 $metadata['classroom_number'] ?? null,
