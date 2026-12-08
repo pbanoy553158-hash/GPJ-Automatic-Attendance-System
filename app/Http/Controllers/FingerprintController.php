@@ -108,14 +108,26 @@ class FingerprintController extends Controller
      * The student is received from the RFID registration redirect.
      * The device is resolved automatically; no device dropdown is needed.
      */
+    
+    
     public function create(Request $request): View
     {
+        // Load active students.
         $students = Student::where('enrollment_status', 'active')
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
 
+        // Load active ESP32 devices for the dropdown.
+        $devices = Device::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        // Get student ID passed from successful RFID registration.
         $selectedStudentId = $request->query('student_id');
+
+        // Verify that the selected student exists and is active.
+        $selectedStudent = null;
 
         if ($selectedStudentId) {
             $selectedStudent = $students->firstWhere(
@@ -128,19 +140,28 @@ class FingerprintController extends Controller
                 : null;
         }
 
+        // Automatically resolve the configured ESP32.
         $device = $this->getRegistrationDevice();
 
         return view('fingerprints.create', [
             'fingerprint' => new FingerprintTemplate(),
+
+            // Student data.
             'students' => $students,
+            'selectedStudent' => $selectedStudentId,
             'selectedStudentId' => $selectedStudentId,
+
+            // Device data.
+            'devices' => $devices,
             'registrationDevice' => $device,
             'registrationDeviceId' => $device?->device_id,
             'deviceAvailable' => $device !== null,
+
+            // Form mode.
+            'editing' => false,
             'isEdit' => false,
         ]);
     }
-
     /**
      * Save a fingerprint mapping through the regular form.
      *
