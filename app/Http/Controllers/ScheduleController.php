@@ -15,10 +15,35 @@ class ScheduleController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Schedule::query()
-            ->with('students')
-            ->withCount('students');
+        // Calculate summary counts independently of search and filters.
+        $totalSchedules = Schedule::count();
 
+        $activeSchedules = Schedule::where('is_active', true)->count();
+
+        $inactiveSchedules = Schedule::where('is_active', false)->count();
+
+        // Count all assigned student relationships.
+        $assignedStudents = Schedule::withCount('students')
+            ->get()
+            ->sum('students_count');
+
+        $summary = [
+            'total' => $totalSchedules,
+            'active' => $activeSchedules,
+            'inactive' => $inactiveSchedules,
+            'students' => $assignedStudents,
+        ];
+
+        // Get the currently active schedule.
+        $activeSchedule = Schedule::where('is_active', true)
+            ->orderByDesc('updated_at')
+            ->first();
+
+        // Build schedule records query.
+        $query = Schedule::query()
+            ->withCount(['students', 'attendance']);
+
+        // Search filter.
         if ($request->filled('search')) {
             $search = trim($request->search);
 
@@ -31,6 +56,7 @@ class ScheduleController extends Controller
             });
         }
 
+        // Status filter.
         if ($request->filled('status')) {
             if ($request->status === 'active') {
                 $query->where('is_active', true);
@@ -45,7 +71,11 @@ class ScheduleController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('schedules.index', compact('schedules'));
+        return view('schedules.index', compact(
+            'schedules',
+            'summary',
+            'activeSchedule'
+        ));
     }
 
     /**
@@ -73,18 +103,19 @@ class ScheduleController extends Controller
     {
         $validated = $this->validateSchedule($request);
 
-        DB::transaction(function () use ($validated, &$schedule) {
+        DB::transaction(function () use ($validated, $request) {
             $studentIds = $validated['student_ids'] ?? [];
 
             unset($validated['student_ids']);
 
-            $validated['is_active'] = $validated['is_active'] ?? true;
+            // New schedules are active by default unless unchecked.
+            $validated['is_active'] = $request->has('is_active')
+                ? $request->boolean('is_active')
+                : true;
 
             $schedule = Schedule::create($validated);
 
-            if (method_exists($schedule, 'students')) {
-                $schedule->students()->sync($studentIds);
-            }
+            $schedule->students()->sync($studentIds);
         });
 
         return redirect()
@@ -117,16 +148,17 @@ class ScheduleController extends Controller
     {
         $validated = $this->validateSchedule($request, $schedule);
 
-        DB::transaction(function () use ($validated, $schedule) {
+        DB::transaction(function () use ($validated, $request, $schedule) {
             $studentIds = $validated['student_ids'] ?? [];
 
             unset($validated['student_ids']);
 
+            // An unchecked checkbox must save false.
+            $validated['is_active'] = $request->boolean('is_active');
+
             $schedule->update($validated);
 
-            if (method_exists($schedule, 'students')) {
-                $schedule->students()->sync($studentIds);
-            }
+            $schedule->students()->sync($studentIds);
         });
 
         return redirect()
@@ -143,10 +175,9 @@ class ScheduleController extends Controller
             'is_active' => true,
         ]);
 
-        return back()->with(
-            'success',
-            'Schedule activated successfully.'
-        );
+        return redirect()
+            ->route('schedules.index')
+            ->with('success', 'Schedule activated successfully.');
     }
 
     /**
@@ -158,10 +189,9 @@ class ScheduleController extends Controller
             'is_active' => false,
         ]);
 
-        return back()->with(
-            'success',
-            'Schedule deactivated successfully.'
-        );
+        return redirect()
+            ->route('schedules.index')
+            ->with('success', 'Schedule deactivated successfully.');
     }
 
     /**
@@ -171,9 +201,7 @@ class ScheduleController extends Controller
     {
         try {
             DB::transaction(function () use ($schedule) {
-                if (method_exists($schedule, 'students')) {
-                    $schedule->students()->detach();
-                }
+                $schedule->students()->detach();
 
                 $schedule->delete();
             });
@@ -309,7 +337,7 @@ class ScheduleController extends Controller
             ],
         ]);
 
-        // Accept classroom_number from forms that use that field name.
+        // Support forms using classroom_number instead of classroom.
         if (
             empty($validated['classroom']) &&
             !empty($validated['classroom_number'])
