@@ -70,6 +70,12 @@ Route::middleware([
     |--------------------------------------------------------------------------
     */
 
+    // Restore must be declared before the resource routes.
+    Route::patch('/students/{id}/restore', [
+        StudentController::class,
+        'restore',
+    ])->name('students.restore');
+
     Route::resource('students', StudentController::class);
 
     /*
@@ -86,6 +92,12 @@ Route::middleware([
     |--------------------------------------------------------------------------
     */
 
+    // Reactivate an inactive RFID card.
+    Route::patch('/rfid/{rfid}/activate', [
+        RfidCardController::class,
+        'activate',
+    ])->name('rfid.activate');
+
     Route::resource('rfid', RfidCardController::class)
         ->parameters([
             'rfid' => 'rfid',
@@ -97,20 +109,22 @@ Route::middleware([
     |--------------------------------------------------------------------------
     */
 
-    Route::resource('fingerprints', FingerprintController::class)
-        ->except([
-            'show',
-        ]);
-
+    // Automatically save fingerprint enrollment from the ESP32.
     Route::post('/fingerprints/register-from-device', [
         FingerprintController::class,
         'registerFromDevice',
     ])->name('fingerprints.register-from-device');
 
+    // Reactivate an inactive fingerprint mapping.
     Route::patch('/fingerprints/{fingerprint}/activate', [
         FingerprintController::class,
         'activate',
     ])->name('fingerprints.activate');
+
+    Route::resource('fingerprints', FingerprintController::class)
+        ->except([
+            'show',
+        ]);
 
     /*
     |--------------------------------------------------------------------------
@@ -122,13 +136,11 @@ Route::middleware([
         EnsureUserHasRole::class . ':admin',
     ])->group(function () {
 
-        // RFID edit authorization
         Route::post('/rfid/{rfid}/authorize-edit', [
             RfidCardController::class,
             'authorizeEdit',
         ])->name('rfid.authorize-edit');
 
-        // Fingerprint edit authorization
         Route::post('/fingerprints/{fingerprint}/authorize-edit', [
             FingerprintController::class,
             'authorizeEdit',
@@ -269,7 +281,6 @@ Route::middleware([
     |--------------------------------------------------------------------------
     */
 
-    // Keep this after specific module routes.
     Route::get('/modules/{module}', [
         ModulePlaceholderController::class,
         'show',

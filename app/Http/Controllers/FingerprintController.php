@@ -19,18 +19,27 @@ use Illuminate\Database\QueryException;
 
 class FingerprintController extends Controller
 {
-    /**
-     * Maximum time an authorization remains valid.
-     */
     private const AUTHORIZATION_TTL = 600;
 
     /**
-     * Display all fingerprint templates.
+     * Display fingerprint templates.
+     * Defaults to Active; users can switch to Inactive.
      */
     public function index(Request $request): View
     {
-        $query = FingerprintTemplate::with(['student'])
-            ->orderByDesc('registered_at');
+        $status = $request->query('status', 'active');
+
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            $status = 'active';
+        }
+
+        $query = FingerprintTemplate::with([
+            'student' => function ($studentQuery) {
+                $studentQuery->withTrashed();
+            },
+        ])->orderByDesc('registered_at');
+
+        $query->where('status', $status);
 
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
@@ -39,16 +48,15 @@ class FingerprintController extends Controller
                 $q->where('template_id', 'like', "%{$search}%")
                     ->orWhere('device_id', 'like', "%{$search}%")
                     ->orWhereHas('student', function ($studentQuery) use ($search) {
-                        $studentQuery
-                            ->where('student_id', 'like', "%{$search}%")
-                            ->orWhere('first_name', 'like', "%{$search}%")
-                            ->orWhere('last_name', 'like', "%{$search}%");
+                        $studentQuery->withTrashed()
+                            ->where(function ($studentSearch) use ($search) {
+                                $studentSearch
+                                    ->where('student_id', 'like', "%{$search}%")
+                                    ->orWhere('first_name', 'like', "%{$search}%")
+                                    ->orWhere('last_name', 'like', "%{$search}%");
+                            });
                     });
             });
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
         }
 
         $templates = $query->paginate(15)->withQueryString();
@@ -69,16 +77,13 @@ class FingerprintController extends Controller
             'templates',
             'totalTemplates',
             'activeTemplates',
-            'inactiveTemplates'
+            'inactiveTemplates',
+            'status'
         ));
     }
 
     /**
      * Resolve the ESP32 device used for registration.
-     *
-     * When a device ID is supplied, use that exact active device.
-     * When no device ID is supplied, retain the configured-device
-     * fallback behavior.
      */
     private function getRegistrationDevice(
         ?string $requestedDeviceId = null
@@ -113,11 +118,9 @@ class FingerprintController extends Controller
 
         $activeDevices = Device::where('is_active', true)->get();
 
-        if ($activeDevices->count() === 1) {
-            return $activeDevices->first();
-        }
-
-        return null;
+        return $activeDevices->count() === 1
+            ? $activeDevices->first()
+            : null;
     }
 
     /**
@@ -153,16 +156,13 @@ class FingerprintController extends Controller
 
         return view('fingerprints.create', [
             'fingerprint' => new FingerprintTemplate(),
-
             'students' => $students,
             'selectedStudent' => $selectedStudentId,
             'selectedStudentId' => $selectedStudentId,
-
             'devices' => $devices,
             'registrationDevice' => $device,
             'registrationDeviceId' => $device?->device_id,
             'deviceAvailable' => $device !== null,
-
             'editing' => false,
             'isEdit' => false,
             'isAuthorized' => false,
@@ -170,9 +170,20 @@ class FingerprintController extends Controller
     }
 
     /**
+     * Confirm that a student exists, is not archived,
+     * and has an active enrollment status.
+     */
+    private function studentCanReceiveCredential(int $studentId): bool
+    {
+        $student = Student::withTrashed()->find($studentId);
+
+        return $student !== null
+            && !$student->trashed()
+            && $student->enrollment_status === 'active';
+    }
+
+    /**
      * Save a fingerprint mapping through the regular form.
-     *
-     * The selected device and actual ESP32 template slot are validated.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -181,16 +192,15 @@ class FingerprintController extends Controller
                 'required',
                 'integer',
                 Rule::exists('students', 'id')
-                    ->where('enrollment_status', 'active'),
+                    ->where('enrollment_status', 'active')
+                    ->whereNull('deleted_at'),
             ],
-
             'device_id' => [
                 'required',
                 'string',
                 Rule::exists('devices', 'device_id')
                     ->where('is_active', true),
             ],
-
             'template_id' => [
                 'required',
                 'integer',
@@ -198,6 +208,14 @@ class FingerprintController extends Controller
                 'max:200',
             ],
         ]);
+
+        if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => 'Archived or inactive students cannot receive fingerprint registrations.',
+                ]);
+        }
 
         $device = $this->getRegistrationDevice(
             $validated['device_id']
@@ -207,15 +225,10 @@ class FingerprintController extends Controller
             return back()
                 ->withInput()
                 ->withErrors([
-                    'device_id' =>
-                        'The selected ESP32 device is not available or is inactive. Please select an active device.',
+                    'device_id' => 'The selected ESP32 device is not available or is inactive. Please select an active device.',
                 ]);
         }
 
-        /*
-         * Never reuse a database-mapped slot, even if its record
-         * is inactive. Its physical sensor template may still exist.
-         */
         $slotExists = FingerprintTemplate::where(
             'device_id',
             $device->device_id
@@ -227,16 +240,16 @@ class FingerprintController extends Controller
             return back()
                 ->withInput()
                 ->withErrors([
-                    'template_id' =>
-                        'This fingerprint template slot is already registered on the selected ESP32. Do not reuse this slot until its existing sensor and database mapping have been checked.',
+                    'template_id' => 'This fingerprint template slot is already registered on the selected ESP32. Do not reuse this slot until its existing sensor and database mapping have been checked.',
                 ]);
         }
 
         try {
-            $fingerprint = DB::transaction(function () use (
-                $validated,
-                $device
-            ) {
+            $fingerprint = DB::transaction(function () use ($validated, $device) {
+                if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+                    throw new \RuntimeException('The selected student is archived or inactive.');
+                }
+
                 return FingerprintTemplate::create([
                     'student_id' => $validated['student_id'],
                     'device_id' => $device->device_id,
@@ -244,6 +257,7 @@ class FingerprintController extends Controller
                     'status' => 'active',
                     'registered_at' => now(),
                     'deactivated_at' => null,
+                    'student_archive_deactivated' => false,
                 ]);
             });
 
@@ -254,30 +268,29 @@ class FingerprintController extends Controller
                 $fingerprint->toArray(),
                 'Registered fingerprint template using the ESP32 device selected in the registration form.'
             );
-
         } catch (QueryException $e) {
             report($e);
 
             return back()
                 ->withInput()
                 ->withErrors([
-                    'template_id' =>
-                        'The fingerprint template could not be saved. The template slot may already be registered.',
+                    'template_id' => 'The fingerprint template could not be saved. The template slot may already be registered.',
+                ]);
+        } catch (\RuntimeException $e) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => $e->getMessage(),
                 ]);
         }
 
         return redirect()
-            ->route('fingerprints.index')
-            ->with(
-                'success',
-                'Fingerprint template registered successfully.'
-            );
+            ->route('fingerprints.index', ['status' => 'active'])
+            ->with('success', 'Fingerprint template registered successfully.');
     }
 
     /**
      * Automatically save a fingerprint after receiving ENROLL_OK:<id>.
-     *
-     * This USB registration workflow does not require edit authorization.
      */
     public function registerFromDevice(Request $request): JsonResponse
     {
@@ -286,16 +299,15 @@ class FingerprintController extends Controller
                 'required',
                 'integer',
                 Rule::exists('students', 'id')
-                    ->where('enrollment_status', 'active'),
+                    ->where('enrollment_status', 'active')
+                    ->whereNull('deleted_at'),
             ],
-
             'template_id' => [
                 'required',
                 'integer',
                 'min:1',
                 'max:200',
             ],
-
             'device_id' => [
                 'sometimes',
                 'required',
@@ -305,6 +317,13 @@ class FingerprintController extends Controller
             ],
         ]);
 
+        if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Archived or inactive students cannot receive fingerprint registrations.',
+            ], 422);
+        }
+
         $device = $this->getRegistrationDevice(
             $validated['device_id'] ?? null
         );
@@ -312,8 +331,7 @@ class FingerprintController extends Controller
         if (!$device) {
             return response()->json([
                 'success' => false,
-                'message' =>
-                    'No active ESP32 registration device is configured. Select an active device or check your ATTENDANCE_DEVICE_ID setting.',
+                'message' => 'No active ESP32 registration device is configured. Select an active device or check your ATTENDANCE_DEVICE_ID setting.',
             ], 422);
         }
 
@@ -327,16 +345,16 @@ class FingerprintController extends Controller
         if ($slotExists) {
             return response()->json([
                 'success' => false,
-                'message' =>
-                    'This fingerprint template slot is already registered on the selected ESP32. Please verify the existing sensor and database mapping before using another slot.',
+                'message' => 'This fingerprint template slot is already registered on the selected ESP32. Please verify the existing sensor and database mapping before using another slot.',
             ], 409);
         }
 
         try {
-            $fingerprint = DB::transaction(function () use (
-                $validated,
-                $device
-            ) {
+            $fingerprint = DB::transaction(function () use ($validated, $device) {
+                if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+                    throw new \RuntimeException('The selected student is archived or inactive.');
+                }
+
                 return FingerprintTemplate::create([
                     'student_id' => $validated['student_id'],
                     'device_id' => $device->device_id,
@@ -344,6 +362,7 @@ class FingerprintController extends Controller
                     'status' => 'active',
                     'registered_at' => now(),
                     'deactivated_at' => null,
+                    'student_archive_deactivated' => false,
                 ]);
             });
 
@@ -355,12 +374,15 @@ class FingerprintController extends Controller
                 'Fingerprint automatically enrolled through ESP32 USB and linked to the selected student and device.'
             );
 
-            $fingerprint->load('student');
+            $fingerprint->load([
+                'student' => function ($studentQuery) {
+                    $studentQuery->withTrashed();
+                },
+            ]);
 
             return response()->json([
                 'success' => true,
-                'message' =>
-                    'Fingerprint successfully enrolled and automatically saved.',
+                'message' => 'Fingerprint successfully enrolled and automatically saved.',
                 'data' => [
                     'fingerprint_id' => $fingerprint->id,
                     'student_id' => $fingerprint->student_id,
@@ -376,23 +398,23 @@ class FingerprintController extends Controller
                     'registered_at' => $fingerprint->registered_at,
                 ],
             ], 201);
-
         } catch (QueryException $e) {
             report($e);
 
             return response()->json([
                 'success' => false,
-                'message' =>
-                    'The fingerprint was enrolled on the sensor, but Laravel could not save its mapping. Check whether the template slot is already registered.',
+                'message' => 'The fingerprint was enrolled on the sensor, but Laravel could not save its mapping. Check whether the template slot is already registered.',
             ], 500);
+        } catch (\RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         }
     }
 
     /**
      * Display the edit form.
-     *
-     * Every time this page is opened, previous authorization
-     * for this fingerprint is cleared.
      */
     public function edit(
         Request $request,
@@ -408,7 +430,8 @@ class FingerprintController extends Controller
             $this->authorizationSessionKey($fingerprint)
         );
 
-        $students = Student::orderBy('last_name')
+        $students = Student::where('enrollment_status', 'active')
+            ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
 
@@ -427,7 +450,6 @@ class FingerprintController extends Controller
             'Cache-Control',
             'no-store, no-cache, must-revalidate, max-age=0'
         );
-
         $response->headers->set('Pragma', 'no-cache');
         $response->headers->set('Expires', '0');
 
@@ -458,13 +480,9 @@ class FingerprintController extends Controller
         }
 
         $validated = $request->validate([
-            'password' => [
-                'required',
-                'string',
-            ],
+            'password' => ['required', 'string'],
         ], [
-            'password.required' =>
-                'Please enter your administrator password.',
+            'password.required' => 'Please enter your administrator password.',
         ]);
 
         if (!Hash::check($validated['password'], $user->password)) {
@@ -481,19 +499,13 @@ class FingerprintController extends Controller
 
         return response()->json([
             'authorized' => true,
-            'message' =>
-                'Authorization successful. You may now edit this fingerprint mapping.',
+            'message' => 'Authorization successful. You may now edit this fingerprint mapping.',
         ]);
     }
 
     /**
      * Update fingerprint mapping.
-     *
-     * IMPORTANT:
-     * The physical ESP32 device and fingerprint sensor slot
-     * cannot be changed through ordinary editing.
-     *
-     * Only student assignment and status can be changed.
+     * The original device and physical sensor slot cannot be changed.
      */
     public function update(
         Request $request,
@@ -513,23 +525,18 @@ class FingerprintController extends Controller
             return redirect()
                 ->route('fingerprints.edit', $fingerprint)
                 ->withErrors([
-                    'authorization' =>
-                        'Please verify your administrator password before editing this fingerprint mapping.',
+                    'authorization' => 'Please verify your administrator password before editing this fingerprint mapping.',
                 ]);
         }
 
-        /*
-         * Do not accept device_id or template_id from the request.
-         * These values must remain exactly as originally registered.
-         */
         $validated = $request->validate([
             'student_id' => [
                 'required',
                 'integer',
                 Rule::exists('students', 'id')
-                    ->where('enrollment_status', 'active'),
+                    ->where('enrollment_status', 'active')
+                    ->whereNull('deleted_at'),
             ],
-
             'status' => [
                 'sometimes',
                 'required',
@@ -537,9 +544,26 @@ class FingerprintController extends Controller
             ],
         ]);
 
-        $oldValues = $fingerprint->toArray();
+        if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => 'Archived or inactive students cannot be assigned an active fingerprint credential.',
+                ]);
+        }
 
         $newStatus = $validated['status'] ?? $fingerprint->status;
+
+        if ($newStatus === 'active' &&
+            !$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'status' => 'A fingerprint credential cannot be activated for an archived or inactive student.',
+                ]);
+        }
+
+        $oldValues = $fingerprint->toArray();
 
         try {
             DB::transaction(function () use (
@@ -547,20 +571,32 @@ class FingerprintController extends Controller
                 $validated,
                 $newStatus
             ) {
+                $student = Student::withTrashed()
+                    ->lockForUpdate()
+                    ->find($validated['student_id']);
+
+                if (
+                    !$student ||
+                    $student->trashed() ||
+                    $student->enrollment_status !== 'active'
+                ) {
+                    throw new \RuntimeException(
+                        'The selected student is archived or inactive.'
+                    );
+                }
+
                 $fingerprint->update([
-                    'student_id' => $validated['student_id'],
-
-                    // Preserve the original ESP32 device.
+                    'student_id' => $student->id,
                     'device_id' => $fingerprint->device_id,
-
-                    // Preserve the original physical sensor slot.
                     'template_id' => $fingerprint->template_id,
-
                     'status' => $newStatus,
-
                     'deactivated_at' => $newStatus === 'inactive'
                         ? ($fingerprint->deactivated_at ?? now())
                         : null,
+
+                    // A manual edit must not be mistaken for an
+                    // automatic student-archive deactivation.
+                    'student_archive_deactivated' => false,
                 ]);
             });
 
@@ -571,25 +607,28 @@ class FingerprintController extends Controller
                 $fingerprint->fresh()->toArray(),
                 'Updated fingerprint student assignment or status. Original ESP32 device and fingerprint template slot were preserved.'
             );
-
         } catch (QueryException $e) {
             report($e);
 
             return back()
                 ->withInput()
                 ->withErrors([
-                    'student_id' =>
-                        'The fingerprint mapping could not be updated. Please try again.',
+                    'student_id' => 'The fingerprint mapping could not be updated. Please try again.',
+                ]);
+        } catch (\RuntimeException $e) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => $e->getMessage(),
                 ]);
         }
 
-        // Consume authorization after a successful update.
         $request->session()->forget(
             $this->authorizationSessionKey($fingerprint)
         );
 
         return redirect()
-            ->route('fingerprints.index')
+            ->route('fingerprints.index', ['status' => $newStatus])
             ->with(
                 'success',
                 'Fingerprint mapping updated successfully. The original ESP32 device and template slot were preserved.'
@@ -597,18 +636,15 @@ class FingerprintController extends Controller
     }
 
     /**
-     * Deactivate fingerprint mapping.
+     * Deactivate fingerprint mapping manually.
      */
     public function destroy(
         FingerprintTemplate $fingerprint
     ): RedirectResponse {
         if ($fingerprint->status === 'inactive') {
             return redirect()
-                ->route('fingerprints.index')
-                ->with(
-                    'info',
-                    'This fingerprint is already inactive.'
-                );
+                ->route('fingerprints.index', ['status' => 'inactive'])
+                ->with('info', 'This fingerprint is already inactive.');
         }
 
         $oldValues = $fingerprint->toArray();
@@ -616,6 +652,7 @@ class FingerprintController extends Controller
         $fingerprint->update([
             'status' => 'inactive',
             'deactivated_at' => now(),
+            'student_archive_deactivated' => false,
         ]);
 
         $this->writeAuditLog(
@@ -623,29 +660,39 @@ class FingerprintController extends Controller
             $fingerprint,
             $oldValues,
             $fingerprint->fresh()->toArray(),
-            'Deactivated fingerprint mapping.'
+            'Manually deactivated fingerprint mapping.'
         );
 
         return redirect()
-            ->route('fingerprints.index')
-            ->with(
-                'success',
-                'Fingerprint mapping deactivated successfully.'
-            );
+            ->route('fingerprints.index', ['status' => 'inactive'])
+            ->with('success', 'Fingerprint mapping deactivated successfully.');
     }
 
     /**
      * Reactivate fingerprint mapping.
+     * Never allow activation for an archived or inactive student.
      */
     public function activate(
         FingerprintTemplate $fingerprint
     ): RedirectResponse {
         if ($fingerprint->status === 'active') {
             return redirect()
-                ->route('fingerprints.index')
+                ->route('fingerprints.index', ['status' => 'active'])
+                ->with('info', 'This fingerprint is already active.');
+        }
+
+        $student = Student::withTrashed()->find($fingerprint->student_id);
+
+        if (
+            !$student ||
+            $student->trashed() ||
+            $student->enrollment_status !== 'active'
+        ) {
+            return redirect()
+                ->route('fingerprints.index', ['status' => 'inactive'])
                 ->with(
-                    'info',
-                    'This fingerprint is already active.'
+                    'error',
+                    'This fingerprint cannot be activated because its student is archived or inactive. Restore or reactivate the student first.'
                 );
         }
 
@@ -654,6 +701,7 @@ class FingerprintController extends Controller
         $fingerprint->update([
             'status' => 'active',
             'deactivated_at' => null,
+            'student_archive_deactivated' => false,
         ]);
 
         $this->writeAuditLog(
@@ -661,29 +709,20 @@ class FingerprintController extends Controller
             $fingerprint,
             $oldValues,
             $fingerprint->fresh()->toArray(),
-            'Reactivated fingerprint mapping.'
+            'Manually reactivated fingerprint mapping.'
         );
 
         return redirect()
-            ->route('fingerprints.index')
-            ->with(
-                'success',
-                'Fingerprint mapping reactivated successfully.'
-            );
+            ->route('fingerprints.index', ['status' => 'active'])
+            ->with('success', 'Fingerprint mapping reactivated successfully.');
     }
 
-    /**
-     * Generate the authorization session key for a specific fingerprint.
-     */
     private function authorizationSessionKey(
         FingerprintTemplate $fingerprint
     ): string {
         return 'fingerprint_edit_authorized_' . $fingerprint->getKey();
     }
 
-    /**
-     * Check whether this fingerprint has a valid authorization.
-     */
     private function hasValidEditAuthorization(
         Request $request,
         FingerprintTemplate $fingerprint
@@ -706,9 +745,6 @@ class FingerprintController extends Controller
         return ($currentTime - $authorizedAt) <= self::AUTHORIZATION_TTL;
     }
 
-    /**
-     * Record changes in the audit log.
-     */
     private function writeAuditLog(
         string $action,
         FingerprintTemplate $fingerprint,

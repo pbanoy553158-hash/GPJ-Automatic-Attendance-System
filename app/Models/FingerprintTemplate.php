@@ -13,6 +13,7 @@ class FingerprintTemplate extends Model
         'status',
         'registered_at',
         'deactivated_at',
+        'student_archive_deactivated',
     ];
 
     protected function casts(): array
@@ -20,6 +21,7 @@ class FingerprintTemplate extends Model
         return [
             'registered_at' => 'datetime',
             'deactivated_at' => 'datetime',
+            'student_archive_deactivated' => 'boolean',
         ];
     }
 

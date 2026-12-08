@@ -1,3 +1,4 @@
+
 @php
     /*
     |--------------------------------------------------------------------------
@@ -28,11 +29,6 @@
     $selectedAcademicYear = old('academic_year', $schedule->academic_year ?? '');
     $selectedSemester = old('semester', $schedule->semester ?? '');
 
-    /*
-     * IMPORTANT:
-     * The controller uses student_ids, so the form must use
-     * student_ids consistently.
-     */
     $selectedStudentIds = collect(old(
         'student_ids',
         isset($schedule) && $schedule->exists
@@ -64,20 +60,15 @@
         'Summer',
     ]);
 
-    if ($selectedCourse !== '' && !$courseOptions->contains($selectedCourse)) {
-        $courseOptions->push($selectedCourse);
-    }
-
-    if ($selectedYear !== '' && !$yearLevelOptions->contains($selectedYear)) {
-        $yearLevelOptions->push($selectedYear);
-    }
-
-    if ($selectedAcademicYear !== '' && !$academicYearOptions->contains($selectedAcademicYear)) {
-        $academicYearOptions->push($selectedAcademicYear);
-    }
-
-    if ($selectedSemester !== '' && !$semesterOptions->contains($selectedSemester)) {
-        $semesterOptions->push($selectedSemester);
+    foreach ([
+        [$selectedCourse, $courseOptions],
+        [$selectedYear, $yearLevelOptions],
+        [$selectedAcademicYear, $academicYearOptions],
+        [$selectedSemester, $semesterOptions],
+    ] as [$selectedValue, $options]) {
+        if ($selectedValue !== '' && !$options->contains($selectedValue)) {
+            $options->push($selectedValue);
+        }
     }
 
     $courseOptions = $courseOptions->sort()->values();
@@ -343,7 +334,7 @@
                         {{-- FILTER INFORMATION --}}
                         <div class="student-filter-summary">
                             <div>
-                                <span class="student-filter-label">Showing eligible students</span>
+                                <span class="student-filter-label">Eligible students</span>
                                 <strong id="eligibleStudentCount">0</strong>
                             </div>
 
@@ -612,11 +603,7 @@
                 <div class="school-days-heading">
                     <strong>Select School Days</strong>
 
-                    <button
-                        type="button"
-                        id="clearDays"
-                        class="school-days-clear"
-                    >
+                    <button type="button" id="clearDays" class="school-days-clear">
                         <i class="bi bi-x-circle"></i>
                         Clear all
                     </button>
@@ -1443,37 +1430,44 @@ document.addEventListener('DOMContentLoaded', function () {
         return isCourseMatch(option) && isYearMatch(option);
     }
 
+    function matchesSearch(option) {
+        const searchTerm = normalize(studentSearch?.value);
+
+        return !searchTerm ||
+            normalize(option.dataset.studentName).includes(searchTerm) ||
+            normalize(option.dataset.studentNumber).includes(searchTerm);
+    }
+
     function updateStudentSelection() {
         const selected = studentOptions.filter(option => {
-            return option.querySelector('.student-checkbox').checked;
+            return option.querySelector('.student-checkbox')?.checked;
         });
 
         const eligible = studentOptions.filter(isEligible);
-        const searchTerm = normalize(studentSearch?.value);
 
         let visible = 0;
 
         studentOptions.forEach(option => {
             const checkbox = option.querySelector('.student-checkbox');
 
-            const matchesSearch =
-                !searchTerm ||
-                normalize(option.dataset.studentName).includes(searchTerm) ||
-                normalize(option.dataset.studentNumber).includes(searchTerm);
+            if (!checkbox) {
+                return;
+            }
 
             const matchesFilters = isEligible(option);
+            const matchesKeyword = matchesSearch(option);
 
             /*
-             * Keep selected students visible even when filters change.
-             * Their checkboxes remain selected and will still be submitted.
+             * Previously selected students stay visible even when
+             * the course/year/search filters change.
              */
             const shouldShow = checkbox.checked ||
-                (matchesFilters && matchesSearch);
+                (matchesFilters && matchesKeyword);
 
             option.classList.toggle('hidden', !shouldShow);
             option.classList.toggle('selected', checkbox.checked);
 
-            if (!option.classList.contains('hidden') && matchesFilters && matchesSearch) {
+            if (matchesFilters && matchesKeyword) {
                 visible++;
             }
         });
@@ -1527,11 +1521,13 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (noMatchingStudents) {
-            const anyVisible = studentOptions.some(option => !option.classList.contains('hidden'));
+            const hasMatchingStudents = studentOptions.some(option => {
+                return isEligible(option) && matchesSearch(option);
+            });
 
             noMatchingStudents.classList.toggle(
                 'd-none',
-                anyVisible || studentOptions.length === 0
+                hasMatchingStudents || studentOptions.length === 0
             );
         }
 
@@ -1563,24 +1559,15 @@ document.addEventListener('DOMContentLoaded', function () {
     */
 
     selectAllButton?.addEventListener('click', function () {
-        const searchTerm = normalize(studentSearch?.value);
-
         studentOptions.forEach(option => {
-            if (!isEligible(option)) {
+            if (!isEligible(option) || !matchesSearch(option)) {
                 return;
             }
 
-            const matchesSearch =
-                !searchTerm ||
-                normalize(option.dataset.studentName).includes(searchTerm) ||
-                normalize(option.dataset.studentNumber).includes(searchTerm);
+            const checkbox = option.querySelector('.student-checkbox');
 
-            if (matchesSearch) {
-                const checkbox = option.querySelector('.student-checkbox');
-
-                if (checkbox) {
-                    checkbox.checked = true;
-                }
+            if (checkbox) {
+                checkbox.checked = true;
             }
         });
 
@@ -1669,7 +1656,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     scheduleForm?.addEventListener('submit', function (event) {
         const selected = studentOptions.filter(option => {
-            return option.querySelector('.student-checkbox').checked;
+            return option.querySelector('.student-checkbox')?.checked;
         });
 
         if (selected.length === 0) {

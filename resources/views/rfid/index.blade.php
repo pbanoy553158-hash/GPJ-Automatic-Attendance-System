@@ -97,8 +97,7 @@
         color: #555;
     }
 
-    .management-page .form-control,
-    .management-page .form-select {
+    .management-page .form-control {
         height: 42px;
         min-height: 42px;
         border-radius: 9px;
@@ -107,8 +106,7 @@
         box-shadow: none;
     }
 
-    .management-page .form-control:focus,
-    .management-page .form-select:focus {
+    .management-page .form-control:focus {
         border-color: #e87924;
         box-shadow: 0 0 0 3px rgba(232,121,36,.10);
     }
@@ -147,6 +145,53 @@
         justify-content: center;
     }
 
+    .management-tabs {
+        display: flex;
+        gap: 8px;
+        padding: 16px 22px 0;
+        border-bottom: 1px solid #eeeeee;
+    }
+
+    .management-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 11px 15px;
+        margin-bottom: -1px;
+        color: #777;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        border-bottom: 3px solid transparent;
+        transition: color .2s ease, border-color .2s ease;
+    }
+
+    .management-tab:hover {
+        color: #e87924;
+    }
+
+    .management-tab.active {
+        color: #e87924;
+        border-bottom-color: #e87924;
+        font-weight: 700;
+    }
+
+    .tab-count {
+        min-width: 23px;
+        padding: 3px 7px;
+        border-radius: 20px;
+        background: #f1f1f1;
+        color: #666;
+        font-size: 11px;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .management-tab.active .tab-count {
+        background: rgba(232,121,36,.12);
+        color: #c86419;
+    }
+
     .management-table {
         margin: 0;
         white-space: nowrap;
@@ -178,6 +223,17 @@
         border-bottom: 0;
     }
 
+    .student-name {
+        font-weight: 650;
+        color: #343a40;
+        transition: color .2s ease;
+    }
+
+    .student-name.archived {
+        color: #9299a3;
+        font-weight: 550;
+    }
+
     .uid-display {
         display: inline-flex;
         align-items: center;
@@ -200,6 +256,7 @@
         border-radius: 30px;
         font-size: 11px;
         font-weight: 700;
+        white-space: nowrap;
     }
 
     .management-actions {
@@ -257,11 +314,43 @@
         .management-filters { padding: 17px 18px; }
         .management-pagination { padding: 15px 18px; }
         .management-hero .btn { width: 100%; }
+        .management-tabs { padding-left: 15px; padding-right: 15px; }
+        .management-tab { padding: 10px 9px; }
     }
 </style>
 
+@php
+    $currentStatus = strtolower(trim((string) (
+        $status ?? request('status', 'active')
+    )));
+
+    if (!in_array($currentStatus, ['active', 'inactive'], true)) {
+        $currentStatus = 'active';
+    }
+
+    $activeCount = $activeCards ?? 0;
+    $inactiveCount = $inactiveCards ?? 0;
+
+    $statusLabel = $currentStatus === 'active'
+        ? 'Active'
+        : 'Inactive';
+
+    $searchValue = request('search', '');
+
+    $activeTabUrl = route('rfid.index', array_filter([
+        'status' => 'active',
+        'search' => $searchValue,
+    ], fn ($value) => $value !== null && $value !== ''));
+
+    $inactiveTabUrl = route('rfid.index', array_filter([
+        'status' => 'inactive',
+        'search' => $searchValue,
+    ], fn ($value) => $value !== null && $value !== ''));
+@endphp
+
 <div class="management-page">
 
+    {{-- PAGE HEADER --}}
     <div class="management-hero">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 position-relative"
              style="z-index:1;">
@@ -283,10 +372,10 @@
                 <i class="bi bi-plus-circle me-1"></i>
                 Register RFID Card
             </a>
-
         </div>
     </div>
 
+    {{-- BREADCRUMB --}}
     <div class="management-breadcrumb mb-4">
         <i class="bi bi-house-door me-1"></i>
         Dashboard
@@ -294,6 +383,32 @@
         <span class="fw-semibold text-body">RFID Management</span>
     </div>
 
+    {{-- FLASH MESSAGES --}}
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show small" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show small" role="alert">
+            <i class="bi bi-exclamation-circle-fill me-2"></i>
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    @if(session('info'))
+        <div class="alert alert-info alert-dismissible fade show small" role="alert">
+            <i class="bi bi-info-circle-fill me-2"></i>
+            {{ session('info') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    {{-- MAIN CARD --}}
     <div class="management-card">
 
         <div class="management-card-header">
@@ -315,61 +430,60 @@
 
             <span class="badge rounded-pill bg-light text-dark border px-3 py-2"
                   style="font-size:12px;">
-                {{ $cards->total() }} Records
+                {{ $cards->total() }} {{ $statusLabel }} Records
             </span>
         </div>
 
+        {{-- ACTIVE / INACTIVE TABS --}}
+        <div class="management-tabs">
+            <a href="{{ $activeTabUrl }}"
+               class="management-tab {{ $currentStatus === 'active' ? 'active' : '' }}">
+                Active
+                <span class="tab-count">{{ $activeCount }}</span>
+            </a>
+
+            <a href="{{ $inactiveTabUrl }}"
+               class="management-tab {{ $currentStatus === 'inactive' ? 'active' : '' }}">
+                Inactive
+                <span class="tab-count">{{ $inactiveCount }}</span>
+            </a>
+        </div>
+
+        {{-- SEARCH --}}
         <div class="management-filters">
             <form method="GET"
                   action="{{ route('rfid.index') }}"
                   class="row g-3 align-items-end">
 
-                <div class="col-lg-6 col-md-6">
+                <input type="hidden" name="status" value="{{ $currentStatus }}">
+
+                <div class="col-lg-8 col-md-8">
                     <label class="form-label">Search RFID Card</label>
 
                     <input type="text"
                            name="search"
                            class="form-control"
-                           placeholder="Search RFID UID or student..."
-                           value="{{ request('search') }}">
+                           placeholder="Search RFID UID, student name, or student ID..."
+                           value="{{ $searchValue }}">
                 </div>
 
-                <div class="col-lg-3 col-md-3">
-                    <label class="form-label">Card Status</label>
-
-                    <select name="status" class="form-select">
-                        <option value="">All statuses</option>
-
-                        <option value="active"
-                            @selected(request('status') === 'active')>
-                            Active
-                        </option>
-
-                        <option value="inactive"
-                            @selected(request('status') === 'inactive')>
-                            Inactive
-                        </option>
-                    </select>
-                </div>
-
-                <div class="col-lg-3 col-md-3 d-flex gap-2">
+                <div class="col-lg-4 col-md-4 d-flex gap-2">
                     <button type="submit" class="btn btn-filter flex-fill">
                         <i class="bi bi-search me-1"></i>
                         Search
                     </button>
 
-                    <a href="{{ route('rfid.index') }}"
+                    <a href="{{ route('rfid.index', ['status' => $currentStatus]) }}"
                        class="btn btn-outline-secondary btn-reset">
                         Reset
                     </a>
                 </div>
-
             </form>
         </div>
 
+        {{-- TABLE --}}
         <div class="table-responsive">
             <table class="table management-table align-middle">
-
                 <thead>
                     <tr>
                         <th>RFID UID</th>
@@ -383,6 +497,9 @@
 
                 <tbody>
                     @forelse($cards as $card)
+                        @php
+                            $isArchivedStudent = $card->student?->trashed() ?? false;
+                        @endphp
 
                         <tr>
                             <td>
@@ -392,8 +509,10 @@
                                 </span>
                             </td>
 
-                            <td class="fw-semibold">
-                                {{ $card->student?->full_name ?? 'Student unavailable' }}
+                            <td>
+                                <div class="student-name {{ $isArchivedStudent ? 'archived' : '' }}">
+                                    {{ $card->student?->full_name ?? 'Student unavailable' }}
+                                </div>
                             </td>
 
                             <td>
@@ -421,15 +540,20 @@
                                         <i class="bi bi-x-circle-fill"></i>
                                         Inactive
                                     </span>
+
+                                    @if($card->student_archive_deactivated)
+                                        <div class="text-muted mt-1" style="font-size:11px;">
+                                            Deactivated by student archive
+                                        </div>
+                                    @endif
                                 @endif
                             </td>
 
                             <td class="text-end">
                                 <div class="management-actions">
-
                                     <a href="{{ route('rfid.edit', $card) }}"
                                        class="btn btn-outline-primary"
-                                       title="Edit">
+                                       title="Edit RFID Card">
                                         <i class="bi bi-pencil"></i>
                                     </a>
 
@@ -438,51 +562,73 @@
                                               method="POST"
                                               class="d-inline"
                                               onsubmit="return confirm('Deactivate this RFID card?')">
-
                                             @csrf
                                             @method('DELETE')
 
                                             <button type="submit"
                                                     class="btn btn-outline-danger"
-                                                    title="Deactivate">
+                                                    title="Deactivate RFID Card">
                                                 <i class="bi bi-x-circle"></i>
                                             </button>
-
                                         </form>
-                                    @endif
 
+                                    @elseif(
+                                        !$card->student?->trashed()
+                                        && $card->student?->enrollment_status === 'active'
+                                    )
+                                        <form action="{{ route('rfid.activate', $card) }}"
+                                              method="POST"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Reactivate this RFID card?')">
+                                            @csrf
+                                            @method('PATCH')
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-success"
+                                                    title="Activate RFID Card">
+                                                <i class="bi bi-check-circle"></i>
+                                            </button>
+                                        </form>
+                                    @else
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                title="Restore or reactivate the student first"
+                                                disabled>
+                                            <i class="bi bi-lock"></i>
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
-
                     @empty
-
                         <tr>
                             <td colspan="6" class="management-empty">
                                 <i class="bi bi-credit-card d-block mb-3"></i>
 
                                 <div class="management-empty-title">
-                                    No RFID Cards Found
+                                    No {{ $statusLabel }} RFID Cards
                                 </div>
 
                                 <p class="management-empty-text">
-                                    No RFID cards match your search criteria.
+                                    @if($currentStatus === 'active')
+                                        There are currently no active RFID cards.
+                                    @else
+                                        There are currently no inactive RFID cards.
+                                    @endif
                                 </p>
                             </td>
                         </tr>
-
                     @endforelse
                 </tbody>
-
             </table>
         </div>
 
+        {{-- PAGINATION --}}
         @if($cards->hasPages())
             <div class="management-pagination">
                 {{ $cards->withQueryString()->links() }}
             </div>
         @endif
-
     </div>
 </div>
 @endsection

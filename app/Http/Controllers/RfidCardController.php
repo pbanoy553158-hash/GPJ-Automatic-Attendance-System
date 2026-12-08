@@ -17,43 +17,65 @@ use Illuminate\Database\QueryException;
 
 class RfidCardController extends Controller
 {
-    /**
-     * Maximum time an authorization remains valid.
-     */
     private const AUTHORIZATION_TTL = 600;
 
     /**
-     * Display registered RFID cards.
+     * Display RFID cards.
+     * Defaults to Active; users can switch to Inactive.
      */
     public function index(Request $request): View
     {
-        $cards = RfidCard::with('student')
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = trim($request->input('search'));
+        $status = $request->query('status', 'active');
 
-                $query->where(function ($q) use ($search) {
-                    $q->where('uid', 'like', "%{$search}%")
-                        ->orWhereHas('student', function ($studentQuery) use ($search) {
-                            $studentQuery
-                                ->where('student_id', 'like', "%{$search}%")
-                                ->orWhere('first_name', 'like', "%{$search}%")
-                                ->orWhere('last_name', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->when($request->filled('status'), function ($query) use ($request) {
-                $query->where('status', $request->input('status'));
-            })
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            $status = 'active';
+        }
+
+        $query = RfidCard::with([
+            'student' => function ($studentQuery) {
+                $studentQuery->withTrashed();
+            },
+        ])->where('status', $status);
+
+        if ($request->filled('search')) {
+            $search = trim($request->input('search'));
+
+            $query->where(function ($q) use ($search) {
+                $q->where('uid', 'like', "%{$search}%")
+                    ->orWhereHas('student', function ($studentQuery) use ($search) {
+                        $studentQuery->withTrashed()
+                            ->where(function ($studentSearch) use ($search) {
+                                $studentSearch
+                                    ->where('student_id', 'like', "%{$search}%")
+                                    ->orWhere('first_name', 'like', "%{$search}%")
+                                    ->orWhere('last_name', 'like', "%{$search}%");
+                            });
+                    });
+            });
+        }
+
+        $cards = $query
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('rfid.index', compact('cards'));
+        $totalCards = RfidCard::count();
+
+        $activeCards = RfidCard::where('status', 'active')->count();
+
+        $inactiveCards = RfidCard::where('status', 'inactive')->count();
+
+        return view('rfid.index', compact(
+            'cards',
+            'totalCards',
+            'activeCards',
+            'inactiveCards',
+            'status'
+        ));
     }
 
     /**
      * Display RFID registration page.
-     * New registration does not require authorization.
      */
     public function create(): View
     {
@@ -78,6 +100,18 @@ class RfidCardController extends Controller
     }
 
     /**
+     * Check that a student is not archived and has active enrollment.
+     */
+    private function studentCanReceiveCredential(int $studentId): bool
+    {
+        $student = Student::withTrashed()->find($studentId);
+
+        return $student !== null
+            && !$student->trashed()
+            && $student->enrollment_status === 'active';
+    }
+
+    /**
      * Store a new RFID card.
      */
     public function store(Request $request): RedirectResponse
@@ -87,9 +121,9 @@ class RfidCardController extends Controller
                 'required',
                 'integer',
                 Rule::exists('students', 'id')
-                    ->where('enrollment_status', 'active'),
+                    ->where('enrollment_status', 'active')
+                    ->whereNull('deleted_at'),
             ],
-
             'uid' => [
                 'required',
                 'string',
@@ -100,6 +134,14 @@ class RfidCardController extends Controller
             'student_id.exists' => 'The selected student is not active or does not exist.',
             'uid.required' => 'Please scan an RFID card first.',
         ]);
+
+        if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => 'Archived or inactive students cannot receive RFID registrations.',
+                ]);
+        }
 
         $uid = strtoupper(
             preg_replace('/[^A-Fa-f0-9]/', '', $validated['uid'])
@@ -123,12 +165,19 @@ class RfidCardController extends Controller
 
         try {
             DB::transaction(function () use ($validated, $uid) {
+                if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+                    throw new \RuntimeException(
+                        'The selected student is archived or inactive.'
+                    );
+                }
+
                 RfidCard::create([
                     'student_id' => $validated['student_id'],
                     'uid' => $uid,
                     'status' => 'active',
                     'registered_at' => now(),
                     'deactivated_at' => null,
+                    'student_archive_deactivated' => false,
                 ]);
             });
         } catch (QueryException $e) {
@@ -138,6 +187,12 @@ class RfidCardController extends Controller
                 ->withInput()
                 ->withErrors([
                     'registration' => 'The RFID card could not be registered. Please check whether this UID is already registered.',
+                ]);
+        } catch (\RuntimeException $e) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => $e->getMessage(),
                 ]);
         }
 
@@ -153,9 +208,6 @@ class RfidCardController extends Controller
 
     /**
      * Display RFID edit page.
-     *
-     * Every time this page is opened, previous authorization
-     * for this RFID card is cleared.
      */
     public function edit(
         Request $request,
@@ -167,7 +219,6 @@ class RfidCardController extends Controller
             'Only an administrator can edit registered RFID credentials.'
         );
 
-        // Require fresh password authorization on every edit-page visit.
         $request->session()->forget(
             $this->authorizationSessionKey($rfid)
         );
@@ -189,7 +240,6 @@ class RfidCardController extends Controller
             'isAuthorized' => false,
         ]);
 
-        // Discourage browser caching of an already-unlocked edit page.
         $response->headers->set(
             'Cache-Control',
             'no-store, no-cache, must-revalidate, max-age=0'
@@ -224,10 +274,7 @@ class RfidCardController extends Controller
         }
 
         $validated = $request->validate([
-            'password' => [
-                'required',
-                'string',
-            ],
+            'password' => ['required', 'string'],
         ], [
             'password.required' => 'Please enter your administrator password.',
         ]);
@@ -252,7 +299,6 @@ class RfidCardController extends Controller
 
     /**
      * Update an existing RFID card.
-     * Server-side authorization is checked again before saving.
      */
     public function update(
         Request $request,
@@ -281,15 +327,14 @@ class RfidCardController extends Controller
                 'required',
                 'integer',
                 Rule::exists('students', 'id')
-                    ->where('enrollment_status', 'active'),
+                    ->where('enrollment_status', 'active')
+                    ->whereNull('deleted_at'),
             ],
-
             'uid' => [
                 'required',
                 'string',
                 'max:255',
             ],
-
             'status' => [
                 'required',
                 Rule::in(['active', 'inactive']),
@@ -300,6 +345,14 @@ class RfidCardController extends Controller
             'uid.required' => 'The RFID UID is required.',
             'status.required' => 'Please select an RFID card status.',
         ]);
+
+        if (!$this->studentCanReceiveCredential((int) $validated['student_id'])) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => 'Archived or inactive students cannot be assigned an active RFID credential.',
+                ]);
+        }
 
         $uid = strtoupper(
             preg_replace('/[^A-Fa-f0-9]/', '', $validated['uid'])
@@ -325,24 +378,64 @@ class RfidCardController extends Controller
                 ]);
         }
 
-        $validated['uid'] = $uid;
+        $newStatus = $validated['status'];
 
-        $validated['deactivated_at'] =
-            $validated['status'] === 'inactive'
-                ? ($rfid->deactivated_at ?? now())
-                : null;
+        try {
+            DB::transaction(function () use (
+                $rfid,
+                $validated,
+                $uid,
+                $newStatus
+            ) {
+                $student = Student::withTrashed()
+                    ->lockForUpdate()
+                    ->find($validated['student_id']);
 
-        DB::transaction(function () use ($rfid, $validated) {
-            $rfid->update($validated);
-        });
+                if (
+                    !$student ||
+                    $student->trashed() ||
+                    $student->enrollment_status !== 'active'
+                ) {
+                    throw new \RuntimeException(
+                        'The selected student is archived or inactive.'
+                    );
+                }
 
-        // Consume authorization after a successful update.
+                $rfid->update([
+                    'student_id' => $student->id,
+                    'uid' => $uid,
+                    'status' => $newStatus,
+                    'deactivated_at' => $newStatus === 'inactive'
+                        ? ($rfid->deactivated_at ?? now())
+                        : null,
+
+                    // Manual changes must not be mistaken for
+                    // automatic student-archive deactivation.
+                    'student_archive_deactivated' => false,
+                ]);
+            });
+        } catch (QueryException $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'registration' => 'The RFID card information could not be updated. Please check the UID and try again.',
+                ]);
+        } catch (\RuntimeException $e) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'student_id' => $e->getMessage(),
+                ]);
+        }
+
         $request->session()->forget(
             $this->authorizationSessionKey($rfid)
         );
 
         return redirect()
-            ->route('rfid.index')
+            ->route('rfid.index', ['status' => $newStatus])
             ->with(
                 'success',
                 'RFID card information updated successfully.'
@@ -350,30 +443,66 @@ class RfidCardController extends Controller
     }
 
     /**
-     * Deactivate RFID card.
+     * Deactivate RFID card manually.
      */
     public function destroy(RfidCard $rfid): RedirectResponse
     {
         if ($rfid->status === 'inactive') {
             return redirect()
-                ->route('rfid.index')
-                ->with(
-                    'info',
-                    'This RFID card is already inactive.'
-                );
+                ->route('rfid.index', ['status' => 'inactive'])
+                ->with('info', 'This RFID card is already inactive.');
         }
 
         $rfid->update([
             'status' => 'inactive',
             'deactivated_at' => now(),
+            'student_archive_deactivated' => false,
         ]);
 
         return redirect()
-            ->route('rfid.index')
+            ->route('rfid.index', ['status' => 'inactive'])
             ->with(
                 'success',
                 'RFID card deactivated. Its registration history was retained.'
             );
+    }
+
+    /**
+     * Reactivate RFID card.
+     * Do not allow activation for archived or inactive students.
+     */
+    public function activate(RfidCard $rfid): RedirectResponse
+    {
+        if ($rfid->status === 'active') {
+            return redirect()
+                ->route('rfid.index', ['status' => 'active'])
+                ->with('info', 'This RFID card is already active.');
+        }
+
+        $student = Student::withTrashed()->find($rfid->student_id);
+
+        if (
+            !$student ||
+            $student->trashed() ||
+            $student->enrollment_status !== 'active'
+        ) {
+            return redirect()
+                ->route('rfid.index', ['status' => 'inactive'])
+                ->with(
+                    'error',
+                    'This RFID card cannot be activated because its student is archived or inactive. Restore or reactivate the student first.'
+                );
+        }
+
+        $rfid->update([
+            'status' => 'active',
+            'deactivated_at' => null,
+            'student_archive_deactivated' => false,
+        ]);
+
+        return redirect()
+            ->route('rfid.index', ['status' => 'active'])
+            ->with('success', 'RFID card reactivated successfully.');
     }
 
     /**

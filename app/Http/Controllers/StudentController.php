@@ -4,19 +4,43 @@ namespace App\Http\Controllers;
 
 use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Throwable;
 
 class StudentController extends Controller
 {
+    /**
+     * Display active or archived students.
+     */
     public function index(Request $request)
     {
-        $students = Student::query()
+        $showArchived = $request->boolean('archived');
+
+        /*
+         * Repair credentials belonging to previously archived students.
+         *
+         * This also fixes archived students whose credentials remained
+         * active before the archive synchronization was implemented.
+         */
+        if ($showArchived) {
+            DB::transaction(function () {
+                $this->deactivateCredentialsOfArchivedStudents();
+            });
+        }
+
+        $query = Student::query()
             ->with([
                 'guardians',
                 'rfidCards',
-            ])
+            ]);
+
+        if ($showArchived) {
+            $query->onlyTrashed();
+        }
+
+        $students = $query
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = trim($request->search);
 
@@ -35,9 +59,20 @@ class StudentController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('students.index', compact('students'));
+        $activeCount = Student::count();
+        $archivedCount = Student::onlyTrashed()->count();
+
+        return view('students.index', compact(
+            'students',
+            'showArchived',
+            'activeCount',
+            'archivedCount'
+        ));
     }
 
+    /**
+     * Show student registration form.
+     */
     public function create()
     {
         return view('students.create', [
@@ -45,6 +80,9 @@ class StudentController extends Controller
         ]);
     }
 
+    /**
+     * Register a student.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -108,6 +146,9 @@ class StudentController extends Controller
             ->with('success', 'Student registered successfully.');
     }
 
+    /**
+     * Display student details.
+     */
     public function show(Student $student)
     {
         $student->load([
@@ -122,11 +163,17 @@ class StudentController extends Controller
         return view('students.show', compact('student'));
     }
 
+    /**
+     * Show student editing form.
+     */
     public function edit(Student $student)
     {
         return view('students.edit', compact('student'));
     }
 
+    /**
+     * Update student information.
+     */
     public function update(Request $request, Student $student)
     {
         $validated = $request->validate([
@@ -201,12 +248,166 @@ class StudentController extends Controller
             ->with('success', 'Student information updated successfully.');
     }
 
+    /**
+     * Archive a student and deactivate all currently active credentials.
+     */
     public function destroy(Student $student)
     {
-        $student->delete();
+        DB::transaction(function () use ($student) {
+
+            $lockedStudent = Student::whereKey($student->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            /*
+             * Deactivate active RFID and fingerprint credentials.
+             * Existing manually inactive credentials are untouched.
+             */
+            $this->deactivateStudentCredentials($lockedStudent->id);
+
+            /*
+             * Soft-delete the student only after credential updates.
+             */
+            $lockedStudent->delete();
+        });
 
         return redirect()
             ->route('students.index')
-            ->with('success', 'Student record archived successfully.');
+            ->with(
+                'success',
+                'Student archived successfully. Their active RFID cards and fingerprint credentials have also been deactivated.'
+            );
+    }
+
+    /**
+     * Restore an archived student and reactivate only
+     * credentials automatically deactivated by archiving.
+     */
+    public function restore($id)
+    {
+        DB::transaction(function () use ($id) {
+
+            $student = Student::onlyTrashed()
+                ->whereKey($id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            /*
+             * Ensure any credentials that remained active during
+             * an earlier archive are properly marked before restoring.
+             */
+            $this->deactivateStudentCredentials($student->id);
+
+            /*
+             * Restore the student.
+             */
+            $student->restore();
+
+            $now = now();
+
+            /*
+             * Reactivate only automatically archive-deactivated RFID cards.
+             */
+            DB::table('rfid_cards')
+                ->where('student_id', $student->id)
+                ->where('status', 'inactive')
+                ->where('student_archive_deactivated', true)
+                ->update([
+                    'status' => 'active',
+                    'deactivated_at' => null,
+                    'student_archive_deactivated' => false,
+                    'updated_at' => $now,
+                ]);
+
+            /*
+             * Reactivate only automatically archive-deactivated fingerprints.
+             * Original device_id and template_id remain unchanged.
+             */
+            DB::table('fingerprint_templates')
+                ->where('student_id', $student->id)
+                ->where('status', 'inactive')
+                ->where('student_archive_deactivated', true)
+                ->update([
+                    'status' => 'active',
+                    'deactivated_at' => null,
+                    'student_archive_deactivated' => false,
+                    'updated_at' => $now,
+                ]);
+        });
+
+        return redirect()
+            ->route('students.index', ['archived' => 1])
+            ->with(
+                'success',
+                'Student restored successfully. Credentials automatically deactivated during archiving have also been restored.'
+            );
+    }
+
+    /**
+     * Deactivate currently active credentials for one student.
+     *
+     * The marker distinguishes archive deactivation from
+     * manual credential deactivation.
+     */
+    private function deactivateStudentCredentials(int $studentId): void
+    {
+        $now = now();
+
+        DB::table('rfid_cards')
+            ->where('student_id', $studentId)
+            ->where('status', 'active')
+            ->update([
+                'status' => 'inactive',
+                'deactivated_at' => $now,
+                'student_archive_deactivated' => true,
+                'updated_at' => $now,
+            ]);
+
+        DB::table('fingerprint_templates')
+            ->where('student_id', $studentId)
+            ->where('status', 'active')
+            ->update([
+                'status' => 'inactive',
+                'deactivated_at' => $now,
+                'student_archive_deactivated' => true,
+                'updated_at' => $now,
+            ]);
+    }
+
+    /**
+     * Repair credentials belonging to all previously archived students.
+     *
+     * Only active credentials are changed.
+     * Manually inactive credentials remain untouched.
+     */
+    private function deactivateCredentialsOfArchivedStudents(): void
+    {
+        $archivedStudentIds = Student::onlyTrashed()
+            ->select('id');
+
+        $now = now();
+
+        DB::table('rfid_cards')
+            ->whereIn('student_id', $archivedStudentIds)
+            ->where('status', 'active')
+            ->update([
+                'status' => 'inactive',
+                'deactivated_at' => $now,
+                'student_archive_deactivated' => true,
+                'updated_at' => $now,
+            ]);
+
+        $archivedStudentIds = Student::onlyTrashed()
+            ->select('id');
+
+        DB::table('fingerprint_templates')
+            ->whereIn('student_id', $archivedStudentIds)
+            ->where('status', 'active')
+            ->update([
+                'status' => 'inactive',
+                'deactivated_at' => $now,
+                'student_archive_deactivated' => true,
+                'updated_at' => $now,
+            ]);
     }
 }

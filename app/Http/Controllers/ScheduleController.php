@@ -6,6 +6,7 @@ use App\Models\Schedule;
 use App\Models\Student;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class ScheduleController extends Controller
@@ -15,14 +16,12 @@ class ScheduleController extends Controller
      */
     public function index(Request $request)
     {
-        // Calculate summary counts independently of search and filters.
         $totalSchedules = Schedule::count();
 
         $activeSchedules = Schedule::where('is_active', true)->count();
 
         $inactiveSchedules = Schedule::where('is_active', false)->count();
 
-        // Count all assigned student relationships.
         $assignedStudents = Schedule::withCount('students')
             ->get()
             ->sum('students_count');
@@ -34,16 +33,13 @@ class ScheduleController extends Controller
             'students' => $assignedStudents,
         ];
 
-        // Get the currently active schedule.
         $activeSchedule = Schedule::where('is_active', true)
             ->orderByDesc('updated_at')
             ->first();
 
-        // Build schedule records query.
         $query = Schedule::query()
             ->withCount(['students', 'attendance']);
 
-        // Search filter.
         if ($request->filled('search')) {
             $search = trim($request->search);
 
@@ -56,7 +52,6 @@ class ScheduleController extends Controller
             });
         }
 
-        // Status filter.
         if ($request->filled('status')) {
             if ($request->status === 'active') {
                 $query->where('is_active', true);
@@ -90,9 +85,11 @@ class ScheduleController extends Controller
 
         $schedule = new Schedule();
 
-        return view('schedules.create', compact(
-            'students',
-            'schedule'
+        $options = $this->getScheduleOptions();
+
+        return view('schedules.create', array_merge(
+            compact('students', 'schedule'),
+            $options
         ));
     }
 
@@ -108,13 +105,18 @@ class ScheduleController extends Controller
 
             unset($validated['student_ids']);
 
-            // New schedules are active by default unless unchecked.
             $validated['is_active'] = $request->has('is_active')
                 ? $request->boolean('is_active')
                 : true;
 
             $schedule = Schedule::create($validated);
 
+            /*
+             * Assign students to this schedule only.
+             *
+             * A student can also belong to other schedules.
+             * This does not remove their assignments from other schedules.
+             */
             $schedule->students()->sync($studentIds);
         });
 
@@ -135,9 +137,11 @@ class ScheduleController extends Controller
             ->orderBy('first_name')
             ->get();
 
-        return view('schedules.edit', compact(
-            'schedule',
-            'students'
+        $options = $this->getScheduleOptions();
+
+        return view('schedules.edit', array_merge(
+            compact('schedule', 'students'),
+            $options
         ));
     }
 
@@ -153,11 +157,14 @@ class ScheduleController extends Controller
 
             unset($validated['student_ids']);
 
-            // An unchecked checkbox must save false.
             $validated['is_active'] = $request->boolean('is_active');
 
             $schedule->update($validated);
 
+            /*
+             * Sync only this schedule's assignments.
+             * Other schedules assigned to the same students are untouched.
+             */
             $schedule->students()->sync($studentIds);
         });
 
@@ -221,6 +228,113 @@ class ScheduleController extends Controller
     }
 
     /**
+     * Get available dropdown options.
+     *
+     * Options are collected from both:
+     * - Existing student records
+     * - Existing schedule records
+     *
+     * This means an existing course, year level, or academic year
+     * remains selectable even if no new student was registered.
+     */
+    private function getScheduleOptions(): array
+    {
+        $studentCourses = Student::query()
+            ->whereNotNull('course')
+            ->where('course', '!=', '')
+            ->distinct()
+            ->pluck('course');
+
+        $scheduleCourses = Schedule::query()
+            ->whereNotNull('course')
+            ->where('course', '!=', '')
+            ->distinct()
+            ->pluck('course');
+
+        $courseOptions = $studentCourses
+            ->merge($scheduleCourses)
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->unique(fn ($value) => strtolower($value))
+            ->sort()
+            ->values();
+
+        $studentYears = Student::query()
+            ->whereNotNull('year_level')
+            ->where('year_level', '!=', '')
+            ->distinct()
+            ->pluck('year_level');
+
+        $scheduleYears = Schedule::query()
+            ->whereNotNull('year_level')
+            ->where('year_level', '!=', '')
+            ->distinct()
+            ->pluck('year_level');
+
+        $yearLevelOptions = $studentYears
+            ->merge($scheduleYears)
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->unique(fn ($value) => strtolower($value))
+            ->sort()
+            ->values();
+
+        $academicYearOptions = Schedule::query()
+            ->whereNotNull('academic_year')
+            ->where('academic_year', '!=', '')
+            ->distinct()
+            ->pluck('academic_year');
+
+        /*
+         * Include student academic years too, if that column exists
+         * in the current students table.
+         */
+        if (Schema::hasColumn('students', 'academic_year')) {
+            $studentAcademicYears = Student::query()
+                ->whereNotNull('academic_year')
+                ->where('academic_year', '!=', '')
+                ->distinct()
+                ->pluck('academic_year');
+
+            $academicYearOptions = $academicYearOptions
+                ->merge($studentAcademicYears);
+        }
+
+        $academicYearOptions = $academicYearOptions
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->unique(fn ($value) => strtolower($value))
+            ->sort()
+            ->values();
+
+        $semesterOptions = collect([
+            '1st Semester',
+            '2nd Semester',
+            'Summer',
+        ]);
+
+        $existingSemesters = Schedule::query()
+            ->whereNotNull('semester')
+            ->where('semester', '!=', '')
+            ->distinct()
+            ->pluck('semester');
+
+        $semesterOptions = $semesterOptions
+            ->merge($existingSemesters)
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->unique(fn ($value) => strtolower($value))
+            ->values();
+
+        return compact(
+            'courseOptions',
+            'yearLevelOptions',
+            'academicYearOptions',
+            'semesterOptions'
+        );
+    }
+
+    /**
      * Validate schedule information.
      */
     private function validateSchedule(
@@ -262,6 +376,25 @@ class ScheduleController extends Controller
                 'nullable',
                 'string',
                 'max:100',
+            ],
+
+            'class_end_month' => [
+                'required',
+                'string',
+                Rule::in([
+                    'January',
+                    'February',
+                    'March',
+                    'April',
+                    'May',
+                    'June',
+                    'July',
+                    'August',
+                    'September',
+                    'October',
+                    'November',
+                    'December',
+                ]),
             ],
 
             'school_start_time' => [
@@ -337,7 +470,29 @@ class ScheduleController extends Controller
             ],
         ]);
 
-        // Support forms using classroom_number instead of classroom.
+        /*
+         * Make sure only existing, non-archived students are assigned.
+         * This also prevents assigning soft-deleted students.
+         */
+        $studentIds = $validated['student_ids'] ?? [];
+
+        if (!empty($studentIds)) {
+            $validStudentIds = Student::query()
+                ->whereIn('id', $studentIds)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if (count($validStudentIds) !== count($studentIds)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'student_ids' => 'One or more selected students are unavailable or archived.',
+                ]);
+            }
+        }
+
+        /*
+         * Support forms using classroom_number instead of classroom.
+         */
         if (
             empty($validated['classroom']) &&
             !empty($validated['classroom_number'])

@@ -5,6 +5,12 @@
 @section('page-heading', 'Student Management')
 
 @section('content')
+@php
+    $showArchived = $showArchived ?? request()->boolean('archived');
+    $activeCount = $activeCount ?? 0;
+    $archivedCount = $archivedCount ?? 0;
+@endphp
+
 <style>
     .management-page { max-width: 1500px; margin: auto; }
 
@@ -83,6 +89,51 @@
         color: #e87924;
         font-size: 19px;
         flex-shrink: 0;
+    }
+
+    .management-tabs {
+        display: flex;
+        gap: 8px;
+        padding: 17px 22px 0;
+        border-bottom: 1px solid #eeeeee;
+        flex-wrap: wrap;
+    }
+
+    .management-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 15px;
+        color: #777;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 650;
+        border-bottom: 3px solid transparent;
+        margin-bottom: -1px;
+        transition: .15s ease;
+    }
+
+    .management-tab:hover {
+        color: #e87924;
+    }
+
+    .management-tab.active {
+        color: #e87924;
+        border-bottom-color: #e87924;
+    }
+
+    .management-tab-count {
+        padding: 3px 8px;
+        border-radius: 20px;
+        background: #f1f1f1;
+        color: #666;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .management-tab.active .management-tab-count {
+        background: rgba(232,121,36,.12);
+        color: #e87924;
     }
 
     .management-filters {
@@ -228,9 +279,9 @@
     }
 
     .management-actions .btn {
-        width: 32px;
+        min-width: 32px;
         height: 32px;
-        padding: 0;
+        padding: 0 8px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -270,9 +321,16 @@
         color: var(--bs-secondary-color);
     }
 
+    .archive-date {
+        color: #888;
+        font-size: 12px;
+        margin-top: 4px;
+    }
+
     @media(max-width:767px) {
         .management-hero { padding: 21px; }
         .management-card-header { padding: 16px 18px; }
+        .management-tabs { padding-left: 18px; padding-right: 18px; }
         .management-filters { padding: 17px 18px; }
         .management-pagination { padding: 15px 18px; }
         .management-hero .btn { width: 100%; }
@@ -281,6 +339,7 @@
 
 <div class="management-page">
 
+    {{-- PAGE HERO --}}
     <div class="management-hero">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 position-relative"
              style="z-index:1;">
@@ -298,36 +357,79 @@
                 </div>
             </div>
 
-            <a href="{{ route('students.create') }}" class="btn btn-light px-3 py-2">
-                <i class="bi bi-person-plus me-1"></i>
-                Add Student
-            </a>
+            @unless($showArchived)
+                <a href="{{ route('students.create') }}" class="btn btn-light px-3 py-2">
+                    <i class="bi bi-person-plus me-1"></i>
+                    Add Student
+                </a>
+            @endunless
 
         </div>
     </div>
 
+    {{-- BREADCRUMB --}}
     <div class="management-breadcrumb mb-4">
         <i class="bi bi-house-door me-1"></i>
         Dashboard
         <i class="bi bi-chevron-right mx-2"></i>
         <span class="fw-semibold text-body">Student Management</span>
+
+        @if($showArchived)
+            <i class="bi bi-chevron-right mx-2"></i>
+            <span class="fw-semibold text-body">Archived Students</span>
+        @endif
     </div>
+
+    {{-- SUCCESS MESSAGE --}}
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            {{ session('success') }}
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"></button>
+        </div>
+    @endif
+
+    {{-- ERROR MESSAGE --}}
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+            <i class="bi bi-exclamation-circle-fill me-2"></i>
+            {{ session('error') }}
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"></button>
+        </div>
+    @endif
 
     <div class="management-card">
 
+        {{-- CARD HEADER --}}
         <div class="management-card-header">
             <div class="d-flex align-items-center gap-3">
                 <div class="section-icon">
-                    <i class="bi bi-people"></i>
+                    @if($showArchived)
+                        <i class="bi bi-archive"></i>
+                    @else
+                        <i class="bi bi-people"></i>
+                    @endif
                 </div>
 
                 <div>
                     <h6 class="management-card-title">
-                        Registered Students
+                        {{ $showArchived ? 'Archived Students' : 'Registered Students' }}
                     </h6>
 
                     <p class="management-card-subtitle">
-                        View and manage student records.
+                        @if($showArchived)
+                            View and restore previously archived student records.
+                        @else
+                            View and manage active student records.
+                        @endif
                     </p>
                 </div>
             </div>
@@ -338,10 +440,34 @@
             </span>
         </div>
 
+        {{-- ACTIVE / ARCHIVED TABS --}}
+        <div class="management-tabs">
+
+            <a href="{{ route('students.index') }}"
+               class="management-tab {{ !$showArchived ? 'active' : '' }}">
+                <i class="bi bi-people"></i>
+                Active Students
+                <span class="management-tab-count">{{ $activeCount }}</span>
+            </a>
+
+            <a href="{{ route('students.index', ['archived' => 1]) }}"
+               class="management-tab {{ $showArchived ? 'active' : '' }}">
+                <i class="bi bi-archive"></i>
+                Archived
+                <span class="management-tab-count">{{ $archivedCount }}</span>
+            </a>
+
+        </div>
+
+        {{-- FILTERS --}}
         <div class="management-filters">
             <form method="GET"
                   action="{{ route('students.index') }}"
                   class="row g-3 align-items-end">
+
+                @if($showArchived)
+                    <input type="hidden" name="archived" value="1">
+                @endif
 
                 <div class="col-lg-6 col-md-6">
                     <label class="form-label">Search Student</label>
@@ -374,7 +500,7 @@
                         Search
                     </button>
 
-                    <a href="{{ route('students.index') }}"
+                    <a href="{{ route('students.index', $showArchived ? ['archived' => 1] : []) }}"
                        class="btn btn-outline-secondary btn-reset">
                         Reset
                     </a>
@@ -383,6 +509,7 @@
             </form>
         </div>
 
+        {{-- STUDENT TABLE --}}
         <div class="table-responsive">
             <table class="table management-table align-middle">
 
@@ -393,7 +520,13 @@
                         <th>Course / Year</th>
                         <th>Guardians</th>
                         <th>RFID Cards</th>
-                        <th>Status</th>
+
+                        @if($showArchived)
+                            <th>Archived Date</th>
+                        @else
+                            <th>Status</th>
+                        @endif
+
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
@@ -402,6 +535,7 @@
                     @forelse($students as $student)
 
                         <tr>
+                            {{-- STUDENT INFORMATION --}}
                             <td>
                                 <div class="d-flex align-items-center gap-3">
 
@@ -428,10 +562,12 @@
                                 </div>
                             </td>
 
+                            {{-- STUDENT ID --}}
                             <td class="fw-semibold">
                                 {{ $student->student_id }}
                             </td>
 
+                            {{-- COURSE / YEAR --}}
                             <td>
                                 <div class="fw-semibold">
                                     {{ $student->course ?: '—' }}
@@ -443,6 +579,7 @@
                                 </div>
                             </td>
 
+                            {{-- GUARDIANS --}}
                             <td>
                                 <span class="badge bg-light text-dark border px-2 py-2">
                                     <i class="bi bi-people me-1"></i>
@@ -450,6 +587,7 @@
                                 </span>
                             </td>
 
+                            {{-- RFID CARDS --}}
                             <td>
                                 <span class="badge bg-light text-dark border px-2 py-2">
                                     <i class="bi bi-credit-card me-1"></i>
@@ -457,59 +595,95 @@
                                 </span>
                             </td>
 
+                            {{-- STATUS / ARCHIVED DATE --}}
                             <td>
-                                @if($student->enrollment_status === 'active')
-                                    <span class="management-status bg-success bg-opacity-10 text-success">
-                                        <i class="bi bi-check-circle-fill"></i>
-                                        Active
-                                    </span>
-                                @elseif($student->enrollment_status === 'inactive')
+                                @if($showArchived)
                                     <span class="management-status bg-secondary bg-opacity-10 text-secondary">
-                                        <i class="bi bi-pause-circle-fill"></i>
-                                        Inactive
+                                        <i class="bi bi-archive-fill"></i>
+                                        Archived
                                     </span>
-                                @elseif($student->enrollment_status === 'graduated')
-                                    <span class="management-status bg-primary bg-opacity-10 text-primary">
-                                        <i class="bi bi-mortarboard-fill"></i>
-                                        Graduated
-                                    </span>
+
+                                    <div class="archive-date">
+                                        {{ $student->deleted_at?->format('M d, Y h:i A') ?? '—' }}
+                                    </div>
                                 @else
-                                    <span class="management-status bg-warning bg-opacity-10 text-warning">
-                                        {{ ucfirst($student->enrollment_status) }}
-                                    </span>
+                                    @if($student->enrollment_status === 'active')
+                                        <span class="management-status bg-success bg-opacity-10 text-success">
+                                            <i class="bi bi-check-circle-fill"></i>
+                                            Active
+                                        </span>
+                                    @elseif($student->enrollment_status === 'inactive')
+                                        <span class="management-status bg-secondary bg-opacity-10 text-secondary">
+                                            <i class="bi bi-pause-circle-fill"></i>
+                                            Inactive
+                                        </span>
+                                    @elseif($student->enrollment_status === 'graduated')
+                                        <span class="management-status bg-primary bg-opacity-10 text-primary">
+                                            <i class="bi bi-mortarboard-fill"></i>
+                                            Graduated
+                                        </span>
+                                    @else
+                                        <span class="management-status bg-warning bg-opacity-10 text-warning">
+                                            {{ ucfirst($student->enrollment_status) }}
+                                        </span>
+                                    @endif
                                 @endif
                             </td>
 
+                            {{-- ACTIONS --}}
                             <td class="text-end">
                                 <div class="management-actions">
 
-                                    <a href="{{ route('students.show', $student) }}"
-                                       class="btn btn-outline-secondary"
-                                       title="View">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
+                                    @if($showArchived)
 
-                                    <a href="{{ route('students.edit', $student) }}"
-                                       class="btn btn-outline-primary"
-                                       title="Edit">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
+                                        <form action="{{ route('students.restore', $student->id) }}"
+                                              method="POST"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Restore this student record?')">
 
-                                    <form action="{{ route('students.destroy', $student) }}"
-                                          method="POST"
-                                          class="d-inline"
-                                          onsubmit="return confirm('Archive this student record?')">
+                                            @csrf
+                                            @method('PATCH')
 
-                                        @csrf
-                                        @method('DELETE')
+                                            <button type="submit"
+                                                    class="btn btn-outline-success"
+                                                    title="Restore">
+                                                <i class="bi bi-arrow-counterclockwise"></i>
+                                                <span class="d-none d-xl-inline ms-1">Restore</span>
+                                            </button>
 
-                                        <button type="submit"
-                                                class="btn btn-outline-danger"
-                                                title="Archive">
-                                            <i class="bi bi-archive"></i>
-                                        </button>
+                                        </form>
 
-                                    </form>
+                                    @else
+
+                                        <a href="{{ route('students.show', $student) }}"
+                                           class="btn btn-outline-secondary"
+                                           title="View">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+
+                                        <a href="{{ route('students.edit', $student) }}"
+                                           class="btn btn-outline-primary"
+                                           title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+
+                                        <form action="{{ route('students.destroy', $student) }}"
+                                              method="POST"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Archive this student record? It will no longer appear in active student records.')">
+
+                                            @csrf
+                                            @method('DELETE')
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger"
+                                                    title="Archive">
+                                                <i class="bi bi-archive"></i>
+                                            </button>
+
+                                        </form>
+
+                                    @endif
 
                                 </div>
                             </td>
@@ -519,15 +693,27 @@
 
                         <tr>
                             <td colspan="7" class="management-empty">
-                                <i class="bi bi-people d-block mb-3"></i>
+                                @if($showArchived)
+                                    <i class="bi bi-archive d-block mb-3"></i>
 
-                                <div class="management-empty-title">
-                                    No Student Records Found
-                                </div>
+                                    <div class="management-empty-title">
+                                        No Archived Students
+                                    </div>
 
-                                <p class="management-empty-text">
-                                    No students match your search criteria.
-                                </p>
+                                    <p class="management-empty-text">
+                                        Archived student records will appear here.
+                                    </p>
+                                @else
+                                    <i class="bi bi-people d-block mb-3"></i>
+
+                                    <div class="management-empty-title">
+                                        No Student Records Found
+                                    </div>
+
+                                    <p class="management-empty-text">
+                                        No students match your search criteria.
+                                    </p>
+                                @endif
                             </td>
                         </tr>
 
@@ -537,6 +723,7 @@
             </table>
         </div>
 
+        {{-- PAGINATION --}}
         @if($students->hasPages())
             <div class="management-pagination">
                 {{ $students->withQueryString()->links() }}
