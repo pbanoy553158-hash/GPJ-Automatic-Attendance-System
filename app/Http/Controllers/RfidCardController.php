@@ -6,14 +6,22 @@ use App\Models\Device;
 use App\Models\RfidCard;
 use App\Models\Student;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Database\QueryException;
 
 class RfidCardController extends Controller
 {
+    /**
+     * Maximum time an authorization remains valid.
+     */
+    private const AUTHORIZATION_TTL = 600;
+
     /**
      * Display registered RFID cards.
      */
@@ -45,6 +53,7 @@ class RfidCardController extends Controller
 
     /**
      * Display RFID registration page.
+     * New registration does not require authorization.
      */
     public function create(): View
     {
@@ -64,15 +73,12 @@ class RfidCardController extends Controller
             'students' => $students,
             'devices' => $devices,
             'isEdit' => false,
+            'isAuthorized' => false,
         ]);
     }
 
     /**
-     * Store RFID card.
-     *
-     * RFID registration does not require device_id
-     * or template_id. Fingerprint registration is
-     * handled separately.
+     * Store a new RFID card.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -95,16 +101,10 @@ class RfidCardController extends Controller
             'uid.required' => 'Please scan an RFID card first.',
         ]);
 
-        /*
-         * Normalize RFID UID.
-         */
         $uid = strtoupper(
             preg_replace('/[^A-Fa-f0-9]/', '', $validated['uid'])
         );
 
-        /*
-         * Validate RFID UID format.
-         */
         if (!in_array(strlen($uid), [8, 14, 20], true)) {
             return back()
                 ->withInput()
@@ -113,9 +113,6 @@ class RfidCardController extends Controller
                 ]);
         }
 
-        /*
-         * Check duplicate RFID UID.
-         */
         if (RfidCard::where('uid', $uid)->exists()) {
             return back()
                 ->withInput()
@@ -134,7 +131,6 @@ class RfidCardController extends Controller
                     'deactivated_at' => null,
                 ]);
             });
-
         } catch (QueryException $e) {
             report($e);
 
@@ -145,10 +141,6 @@ class RfidCardController extends Controller
                 ]);
         }
 
-        /*
-         * Automatically proceed to fingerprint registration.
-         * Pass the same student ID to the next page.
-         */
         return redirect()
             ->route('fingerprints.create', [
                 'student_id' => $validated['student_id'],
@@ -161,9 +153,25 @@ class RfidCardController extends Controller
 
     /**
      * Display RFID edit page.
+     *
+     * Every time this page is opened, previous authorization
+     * for this RFID card is cleared.
      */
-    public function edit(RfidCard $rfid): View
-    {
+    public function edit(
+        Request $request,
+        RfidCard $rfid
+    ): Response {
+        abort_unless(
+            $request->user()?->isAdmin(),
+            403,
+            'Only an administrator can edit registered RFID credentials.'
+        );
+
+        // Require fresh password authorization on every edit-page visit.
+        $request->session()->forget(
+            $this->authorizationSessionKey($rfid)
+        );
+
         $students = Student::where('enrollment_status', 'active')
             ->orderBy('last_name')
             ->orderBy('first_name')
@@ -173,21 +181,101 @@ class RfidCardController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('rfid.form', [
+        $response = response()->view('rfid.form', [
             'card' => $rfid,
             'students' => $students,
             'devices' => $devices,
             'isEdit' => true,
+            'isAuthorized' => false,
+        ]);
+
+        // Discourage browser caching of an already-unlocked edit page.
+        $response->headers->set(
+            'Cache-Control',
+            'no-store, no-cache, must-revalidate, max-age=0'
+        );
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', '0');
+
+        return $response;
+    }
+
+    /**
+     * Verify the administrator's current account password.
+     */
+    public function authorizeEdit(
+        Request $request,
+        RfidCard $rfid
+    ): JsonResponse {
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'authorized' => false,
+                'message' => 'Your session has expired. Please log in again.',
+            ], 401);
+        }
+
+        if (!$user->isAdmin()) {
+            return response()->json([
+                'authorized' => false,
+                'message' => 'Only an administrator can authorize this edit.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'password' => [
+                'required',
+                'string',
+            ],
+        ], [
+            'password.required' => 'Please enter your administrator password.',
+        ]);
+
+        if (!Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'authorized' => false,
+                'message' => 'The administrator password is incorrect.',
+            ], 422);
+        }
+
+        $request->session()->put(
+            $this->authorizationSessionKey($rfid),
+            now()->timestamp
+        );
+
+        return response()->json([
+            'authorized' => true,
+            'message' => 'Authorization successful. You may now edit this RFID card.',
         ]);
     }
 
     /**
-     * Update existing RFID card.
+     * Update an existing RFID card.
+     * Server-side authorization is checked again before saving.
      */
     public function update(
         Request $request,
         RfidCard $rfid
     ): RedirectResponse {
+        abort_unless(
+            $request->user()?->isAdmin(),
+            403,
+            'Only an administrator can update registered RFID credentials.'
+        );
+
+        if (!$this->hasValidEditAuthorization($request, $rfid)) {
+            $request->session()->forget(
+                $this->authorizationSessionKey($rfid)
+            );
+
+            return redirect()
+                ->route('rfid.edit', $rfid)
+                ->withErrors([
+                    'authorization' => 'Please verify your administrator password before editing this RFID card.',
+                ]);
+        }
+
         $validated = $request->validate([
             'student_id' => [
                 'required',
@@ -213,9 +301,6 @@ class RfidCardController extends Controller
             'status.required' => 'Please select an RFID card status.',
         ]);
 
-        /*
-         * Normalize UID.
-         */
         $uid = strtoupper(
             preg_replace('/[^A-Fa-f0-9]/', '', $validated['uid'])
         );
@@ -228,9 +313,6 @@ class RfidCardController extends Controller
                 ]);
         }
 
-        /*
-         * Check duplicate UID, excluding current card.
-         */
         $duplicate = RfidCard::where('uid', $uid)
             ->where('id', '!=', $rfid->id)
             ->exists();
@@ -250,7 +332,14 @@ class RfidCardController extends Controller
                 ? ($rfid->deactivated_at ?? now())
                 : null;
 
-        $rfid->update($validated);
+        DB::transaction(function () use ($rfid, $validated) {
+            $rfid->update($validated);
+        });
+
+        // Consume authorization after a successful update.
+        $request->session()->forget(
+            $this->authorizationSessionKey($rfid)
+        );
 
         return redirect()
             ->route('rfid.index')
@@ -285,5 +374,38 @@ class RfidCardController extends Controller
                 'success',
                 'RFID card deactivated. Its registration history was retained.'
             );
+    }
+
+    /**
+     * Generate the authorization session key for a specific RFID card.
+     */
+    private function authorizationSessionKey(RfidCard $rfid): string
+    {
+        return 'rfid_edit_authorized_' . $rfid->getKey();
+    }
+
+    /**
+     * Check whether this RFID card has a valid authorization.
+     */
+    private function hasValidEditAuthorization(
+        Request $request,
+        RfidCard $rfid
+    ): bool {
+        $authorizedAt = $request->session()->get(
+            $this->authorizationSessionKey($rfid)
+        );
+
+        if (!is_numeric($authorizedAt)) {
+            return false;
+        }
+
+        $authorizedAt = (int) $authorizedAt;
+        $currentTime = now()->timestamp;
+
+        if ($authorizedAt > $currentTime) {
+            return false;
+        }
+
+        return ($currentTime - $authorizedAt) <= self::AUTHORIZATION_TTL;
     }
 }

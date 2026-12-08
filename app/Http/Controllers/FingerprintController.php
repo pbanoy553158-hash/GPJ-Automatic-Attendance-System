@@ -9,14 +9,21 @@ use App\Models\Student;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Database\QueryException;
 
 class FingerprintController extends Controller
 {
+    /**
+     * Maximum time an authorization remains valid.
+     */
+    private const AUTHORIZATION_TTL = 600;
+
     /**
      * Display all fingerprint templates.
      */
@@ -68,15 +75,6 @@ class FingerprintController extends Controller
 
     /**
      * Automatically resolve the ESP32 device used for registration.
-     *
-     * Preferred device:
-     * services.attendance.device_id
-     *
-     * Default:
-     * ESP32-ATTENDANCE-01
-     *
-     * If the configured device is not found, a fallback is allowed
-     * only when exactly one active device exists.
      */
     private function getRegistrationDevice(): ?Device
     {
@@ -104,29 +102,21 @@ class FingerprintController extends Controller
 
     /**
      * Display fingerprint registration.
-     *
-     * The student is received from the RFID registration redirect.
-     * The device is resolved automatically; no device dropdown is needed.
+     * New registration does not require edit authorization.
      */
-    
-    
     public function create(Request $request): View
     {
-        // Load active students.
         $students = Student::where('enrollment_status', 'active')
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
 
-        // Load active ESP32 devices for the dropdown.
         $devices = Device::where('is_active', true)
             ->orderBy('name')
             ->get();
 
-        // Get student ID passed from successful RFID registration.
         $selectedStudentId = $request->query('student_id');
 
-        // Verify that the selected student exists and is active.
         $selectedStudent = null;
 
         if ($selectedStudentId) {
@@ -140,31 +130,28 @@ class FingerprintController extends Controller
                 : null;
         }
 
-        // Automatically resolve the configured ESP32.
         $device = $this->getRegistrationDevice();
 
         return view('fingerprints.create', [
             'fingerprint' => new FingerprintTemplate(),
 
-            // Student data.
             'students' => $students,
             'selectedStudent' => $selectedStudentId,
             'selectedStudentId' => $selectedStudentId,
 
-            // Device data.
             'devices' => $devices,
             'registrationDevice' => $device,
             'registrationDeviceId' => $device?->device_id,
             'deviceAvailable' => $device !== null,
 
-            // Form mode.
             'editing' => false,
             'isEdit' => false,
+            'isAuthorized' => false,
         ]);
     }
+
     /**
      * Save a fingerprint mapping through the regular form.
-     *
      * The ESP32 device is resolved automatically on the server.
      */
     public function store(Request $request): RedirectResponse
@@ -256,10 +243,7 @@ class FingerprintController extends Controller
 
     /**
      * Automatically save the fingerprint after receiving ENROLL_OK:<id>.
-     *
-     * The browser sends only the student ID and template ID.
-     * The device ID is resolved on the server and cannot be selected
-     * or overridden by the browser.
+     * This USB registration workflow does not require edit authorization.
      */
     public function registerFromDevice(Request $request): JsonResponse
     {
@@ -362,29 +346,127 @@ class FingerprintController extends Controller
 
     /**
      * Display the edit form.
+     *
+     * Every time this page is opened, previous authorization
+     * for this fingerprint is cleared.
      */
-    public function edit(FingerprintTemplate $fingerprint): View
-    {
+    public function edit(
+        Request $request,
+        FingerprintTemplate $fingerprint
+    ): Response {
+        abort_unless(
+            $request->user()?->isAdmin(),
+            403,
+            'Only an administrator can edit registered fingerprint credentials.'
+        );
+
+        // Require fresh password authorization on every edit-page visit.
+        $request->session()->forget(
+            $this->authorizationSessionKey($fingerprint)
+        );
+
         $students = Student::orderBy('last_name')
             ->orderBy('first_name')
             ->get();
 
         $devices = Device::orderBy('name')->get();
 
-        return view('fingerprints.edit', compact(
-            'fingerprint',
-            'students',
-            'devices'
-        ));
+        $response = response()->view('fingerprints.edit', [
+            'fingerprint' => $fingerprint,
+            'students' => $students,
+            'devices' => $devices,
+            'isAuthorized' => false,
+            'editing' => true,
+            'isEdit' => true,
+        ]);
+
+        $response->headers->set(
+            'Cache-Control',
+            'no-store, no-cache, must-revalidate, max-age=0'
+        );
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', '0');
+
+        return $response;
+    }
+
+    /**
+     * Verify the administrator's current account password.
+     */
+    public function authorizeEdit(
+        Request $request,
+        FingerprintTemplate $fingerprint
+    ): JsonResponse {
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'authorized' => false,
+                'message' => 'Your session has expired. Please log in again.',
+            ], 401);
+        }
+
+        if (!$user->isAdmin()) {
+            return response()->json([
+                'authorized' => false,
+                'message' => 'Only an administrator can authorize this edit.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'password' => [
+                'required',
+                'string',
+            ],
+        ], [
+            'password.required' => 'Please enter your administrator password.',
+        ]);
+
+        if (!Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'authorized' => false,
+                'message' => 'The administrator password is incorrect.',
+            ], 422);
+        }
+
+        $request->session()->put(
+            $this->authorizationSessionKey($fingerprint),
+            now()->timestamp
+        );
+
+        return response()->json([
+            'authorized' => true,
+            'message' => 'Authorization successful. You may now edit this fingerprint mapping.',
+        ]);
     }
 
     /**
      * Update fingerprint mapping.
+     * Authorization is checked again on the server before saving.
      */
     public function update(
         Request $request,
         FingerprintTemplate $fingerprint
     ): RedirectResponse {
+        abort_unless(
+            $request->user()?->isAdmin(),
+            403,
+            'Only an administrator can update registered fingerprint credentials.'
+        );
+
+        if (!$this->hasValidEditAuthorization($request, $fingerprint)) {
+            $request->session()->forget(
+                $this->authorizationSessionKey($fingerprint)
+            );
+
+            return redirect()
+                ->route('fingerprints.edit', $fingerprint)
+                ->withErrors([
+                    'authorization' =>
+                        'Please verify your administrator password before editing this fingerprint mapping.',
+                ]);
+        }
+
         $validated = $request->validate([
             'student_id' => [
                 'required',
@@ -408,6 +490,7 @@ class FingerprintController extends Controller
             ],
 
             'status' => [
+                'sometimes',
                 'required',
                 Rule::in(['active', 'inactive']),
             ],
@@ -432,24 +515,47 @@ class FingerprintController extends Controller
 
         $oldValues = $fingerprint->toArray();
 
-        DB::transaction(function () use ($fingerprint, $validated) {
-            $fingerprint->update([
-                'student_id' => $validated['student_id'],
-                'device_id' => $validated['device_id'],
-                'template_id' => $validated['template_id'],
-                'status' => $validated['status'],
-                'deactivated_at' => $validated['status'] === 'inactive'
-                    ? ($fingerprint->deactivated_at ?? now())
-                    : null,
-            ]);
-        });
+        $newStatus = $validated['status'] ?? $fingerprint->status;
 
-        $this->writeAuditLog(
-            'update',
-            $fingerprint,
-            $oldValues,
-            $fingerprint->fresh()->toArray(),
-            'Updated fingerprint template mapping.'
+        try {
+            DB::transaction(function () use (
+                $fingerprint,
+                $validated,
+                $newStatus
+            ) {
+                $fingerprint->update([
+                    'student_id' => $validated['student_id'],
+                    'device_id' => $validated['device_id'],
+                    'template_id' => $validated['template_id'],
+                    'status' => $newStatus,
+                    'deactivated_at' => $newStatus === 'inactive'
+                        ? ($fingerprint->deactivated_at ?? now())
+                        : null,
+                ]);
+            });
+
+            $this->writeAuditLog(
+                'update',
+                $fingerprint,
+                $oldValues,
+                $fingerprint->fresh()->toArray(),
+                'Updated fingerprint template mapping.'
+            );
+
+        } catch (QueryException $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'template_id' =>
+                        'The fingerprint mapping could not be updated. The template slot may already be assigned to another record.',
+                ]);
+        }
+
+        // Consume authorization after a successful update.
+        $request->session()->forget(
+            $this->authorizationSessionKey($fingerprint)
         );
 
         return redirect()
@@ -519,6 +625,40 @@ class FingerprintController extends Controller
         return redirect()
             ->route('fingerprints.index')
             ->with('success', 'Fingerprint mapping reactivated successfully.');
+    }
+
+    /**
+     * Generate the authorization session key for a specific fingerprint.
+     */
+    private function authorizationSessionKey(
+        FingerprintTemplate $fingerprint
+    ): string {
+        return 'fingerprint_edit_authorized_' . $fingerprint->getKey();
+    }
+
+    /**
+     * Check whether this fingerprint has a valid authorization.
+     */
+    private function hasValidEditAuthorization(
+        Request $request,
+        FingerprintTemplate $fingerprint
+    ): bool {
+        $authorizedAt = $request->session()->get(
+            $this->authorizationSessionKey($fingerprint)
+        );
+
+        if (!is_numeric($authorizedAt)) {
+            return false;
+        }
+
+        $authorizedAt = (int) $authorizedAt;
+        $currentTime = now()->timestamp;
+
+        if ($authorizedAt > $currentTime) {
+            return false;
+        }
+
+        return ($currentTime - $authorizedAt) <= self::AUTHORIZATION_TTL;
     }
 
     /**

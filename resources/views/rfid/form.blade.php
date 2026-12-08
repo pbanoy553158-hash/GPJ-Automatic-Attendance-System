@@ -7,9 +7,11 @@
 @section('content')
 
 @php
-    $editing = (bool) ($isEdit ?? false);
-
     $card = $card ?? new \App\Models\RfidCard();
+
+    $editing = (bool) ($isEdit ?? $card->exists);
+    $isAuthorized = $editing && (bool) ($isAuthorized ?? false);
+
     $students = $students ?? collect();
 
     $selectedStudent = old(
@@ -33,18 +35,19 @@
     margin-bottom: 22px;
     border-radius: 16px;
     color: #fff;
-    background: linear-gradient(120deg, #292929, #414141);
+    background: linear-gradient(120deg, #172033, #263b59);
 }
 
 .rfid-hero::after {
-    content: '';
+    content: "";
     position: absolute;
-    width: 190px;
-    height: 190px;
-    right: -55px;
-    top: -85px;
+    width: 230px;
+    height: 230px;
+    border: 35px solid rgba(255,255,255,.055);
     border-radius: 50%;
-    background: rgba(232,121,36,.16);
+    right: -55px;
+    top: -100px;
+    pointer-events: none;
 }
 
 .rfid-hero-icon {
@@ -55,8 +58,8 @@
     justify-content: center;
     flex-shrink: 0;
     border-radius: 13px;
-    background: rgba(232,121,36,.18);
-    color: #ff9a4d;
+    background: rgba(255,255,255,.13);
+    color: #fff;
     font-size: 22px;
 }
 
@@ -66,7 +69,7 @@
 
 .rfid-hero-description {
     margin: 0;
-    color: #d0d0d0;
+    color: rgba(255,255,255,.72);
     font-size: 13px;
 }
 
@@ -349,9 +352,209 @@
     border-color: #d96b18;
 }
 
+/* Locked form */
+
+.rfid-edit-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.rfid-edit-fieldset:disabled {
+    opacity: .65;
+}
+
+.rfid-edit-fieldset:disabled button,
+.rfid-edit-fieldset:disabled input,
+.rfid-edit-fieldset:disabled select {
+    cursor: not-allowed;
+}
+
+/* Authorization popup */
+
+.rfid-auth-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 18, 22, .72);
+    backdrop-filter: blur(5px);
+}
+
+.rfid-auth-modal {
+    width: 100%;
+    max-width: 440px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 18px;
+    background: var(--bs-body-bg, #fff);
+    box-shadow: 0 24px 80px rgba(0,0,0,.30);
+}
+
+.rfid-auth-header {
+    padding: 24px 25px 18px;
+    text-align: center;
+}
+
+.rfid-auth-icon {
+    width: 58px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 15px;
+    border-radius: 17px;
+    color: #e87924;
+    background: rgba(232,121,36,.12);
+    font-size: 25px;
+}
+
+.rfid-auth-title {
+    margin: 0 0 8px;
+    font-size: 19px;
+    font-weight: 750;
+    color: var(--bs-body-color);
+}
+
+.rfid-auth-description {
+    margin: 0;
+    color: var(--bs-secondary-color, #777);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.rfid-auth-body {
+    padding: 5px 25px 22px;
+}
+
+.rfid-auth-body label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.rfid-auth-password-wrap {
+    position: relative;
+}
+
+.rfid-auth-password-wrap input {
+    width: 100%;
+    min-height: 45px;
+    padding: 10px 45px 10px 13px;
+    border: 1px solid #dedede;
+    border-radius: 9px;
+    outline: none;
+    background: var(--bs-body-bg, #fff);
+    color: var(--bs-body-color, #333);
+    font-size: 14px;
+}
+
+.rfid-auth-password-wrap input:focus {
+    border-color: #e87924;
+    box-shadow: 0 0 0 3px rgba(232,121,36,.12);
+}
+
+.rfid-auth-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 43px;
+    height: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: #777;
+    cursor: pointer;
+}
+
+.rfid-auth-error {
+    display: none;
+    margin-top: 10px;
+    color: #dc3545;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.rfid-auth-error.show {
+    display: block;
+}
+
+.rfid-auth-actions {
+    display: flex;
+    gap: 10px;
+    padding: 0 25px 24px;
+}
+
+.rfid-auth-actions button {
+    flex: 1;
+    min-height: 43px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.rfid-auth-cancel {
+    border: 1px solid #dedede;
+    background: transparent;
+    color: var(--bs-body-color, #555);
+}
+
+.rfid-auth-submit {
+    border: 1px solid #e87924;
+    background: #e87924;
+    color: #fff;
+}
+
+.rfid-auth-submit:hover {
+    background: #d96b18;
+}
+
+.rfid-auth-submit:disabled {
+    opacity: .65;
+    cursor: not-allowed;
+}
+
+.rfid-auth-locked-message {
+    display: none;
+    padding: 12px 15px;
+    margin-bottom: 18px;
+    border: 1px solid rgba(232,121,36,.2);
+    border-radius: 10px;
+    background: rgba(232,121,36,.07);
+    color: var(--bs-body-color);
+    font-size: 12px;
+}
+
+.rfid-auth-locked-message.show {
+    display: block;
+}
+
+.rfid-auth-success {
+    display: none;
+    padding: 11px 14px;
+    margin-bottom: 18px;
+    border: 1px solid rgba(25,135,84,.2);
+    border-radius: 10px;
+    background: rgba(25,135,84,.07);
+    color: #198754;
+    font-size: 12px;
+}
+
+.rfid-auth-success.show {
+    display: block;
+}
+
 @media (max-width: 767px) {
     .rfid-hero {
-        padding: 20px;
+        padding: 25px;
     }
 
     .rfid-card-header {
@@ -384,6 +587,10 @@
 
     .rfid-form-actions .btn {
         width: 100%;
+    }
+
+    .rfid-auth-actions {
+        flex-direction: column-reverse;
     }
 }
 </style>
@@ -445,6 +652,18 @@
         </div>
     @endif
 
+    <div id="rfid-auth-locked-message"
+         class="rfid-auth-locked-message {{ $editing && !$isAuthorized ? 'show' : '' }}">
+        <i class="bi bi-lock-fill me-2" style="color:#e87924;"></i>
+        This RFID record is locked. Verify your administrator password to edit it.
+    </div>
+
+    <div id="rfid-auth-success"
+         class="rfid-auth-success {{ $editing && $isAuthorized ? 'show' : '' }}">
+        <i class="bi bi-shield-check me-2"></i>
+        Administrator authorization verified. You may now edit this RFID card.
+    </div>
+
     <form
         method="POST"
         action="{{ $editing ? route('rfid.update', $card) : route('rfid.store') }}"
@@ -456,290 +675,592 @@
             @method('PUT')
         @endif
 
-        <div class="rfid-card">
+        <fieldset
+            id="rfid-edit-fields"
+            class="rfid-edit-fieldset"
+            {{ $editing && !$isAuthorized ? 'disabled' : '' }}
+        >
 
-            <div class="rfid-card-header">
-                <div class="rfid-section-icon orange">
-                    <i class="bi bi-credit-card-2-front"></i>
-                </div>
+            <div class="rfid-card">
 
-                <div>
-                    <h6 class="rfid-card-title">RFID Registration Details</h6>
-                    <p class="rfid-card-subtitle">
-                        Select a student and automatically capture their RFID card.
-                    </p>
-                </div>
-            </div>
-
-            <div class="rfid-card-body">
-
-                <div class="row g-4">
-
-                    <div class="col-12">
-                        <label class="form-label">
-                            Student <span class="text-danger">*</span>
-                        </label>
-
-                        <select
-                            name="student_id"
-                            id="rfid-student"
-                            class="form-select"
-                            required
-                        >
-                            <option value="">Select student</option>
-
-                            @foreach($students as $student)
-                                <option
-                                    value="{{ $student->id }}"
-                                    @selected((string) $selectedStudent === (string) $student->id)
-                                >
-                                    {{ $student->full_name }} — {{ $student->student_id }}
-                                </option>
-                            @endforeach
-                        </select>
-
-                        @error('student_id')
-                            <div class="text-danger small mt-1">{{ $message }}</div>
-                        @enderror
-
-                        <div class="rfid-hint">
-                            Select the student before scanning their RFID card.
-                        </div>
+                <div class="rfid-card-header">
+                    <div class="rfid-section-icon orange">
+                        <i class="bi bi-credit-card-2-front"></i>
                     </div>
 
-                    <div class="col-12">
-                        <label class="form-label">
-                            RFID Card UID <span class="text-danger">*</span>
-                        </label>
-
-                        <input
-                            type="hidden"
-                            name="uid"
-                            id="rfid_uid"
-                            value="{{ $currentUid }}"
-                            required
-                        >
-
-                        <div class="rfid-scanner-panel">
-
-                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                                <div>
-                                    <div class="fw-semibold" style="font-size:13px;">
-                                        RFID Scanner Connection
-                                    </div>
-
-                                    <div class="rfid-hint mt-1">
-                                        Connect the ESP32 through USB to capture the UID.
-                                    </div>
-                                </div>
-
-                                <span id="rfid-connection-status"
-                                      class="rfid-scanner-status disconnected">
-                                    <span class="rfid-scanner-dot"></span>
-                                    Disconnected
-                                </span>
-                            </div>
-
-                            <div class="rfid-scanner-display" id="rfid-scanner-display">
-                                <i class="bi bi-credit-card scan-display-icon"
-                                   id="rfid-display-icon"></i>
-
-                                <div class="scan-display-text" id="rfid-display-text">
-                                    Scanner not connected
-                                </div>
-
-                                <div class="scan-display-subtext" id="rfid-display-subtext">
-                                    Connect the ESP32 to begin RFID registration.
-                                </div>
-                            </div>
-
-                            <div class="rfid-scanner-controls">
-
-                                <button type="button"
-                                        class="rfid-scan-btn"
-                                        id="rfid-connect-btn">
-                                    <i class="bi bi-usb me-1"></i>
-                                    Connect ESP32
-                                </button>
-
-                                <button type="button"
-                                        class="rfid-scan-btn"
-                                        id="rfid-start-btn"
-                                        disabled>
-                                    <i class="bi bi-broadcast me-1"></i>
-                                    Start Scanning
-                                </button>
-
-                                <button type="button"
-                                        class="rfid-scan-btn stop"
-                                        id="rfid-stop-btn"
-                                        disabled>
-                                    <i class="bi bi-stop-circle me-1"></i>
-                                    Stop Scanning
-                                </button>
-
-                                <button type="button"
-                                        class="btn btn-outline-secondary"
-                                        id="rfid-disconnect-btn"
-                                        style="min-height:42px;border-radius:9px;font-size:13px;"
-                                        disabled>
-                                    <i class="bi bi-plug me-1"></i>
-                                    Disconnect
-                                </button>
-
-                            </div>
-
-                            <div class="mt-4">
-                                <label class="form-label">Captured UID</label>
-
-                                <div class="border rounded-3 p-3 bg-light">
-                                    <div id="rfid-captured-display"
-                                         class="rfid-uid-display text-muted"
-                                         style="font-size:16px;letter-spacing:1px;">
-                                        Awaiting scan
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        @error('uid')
-                            <div class="text-danger small mt-2">{{ $message }}</div>
-                        @enderror
-
-                        <div class="rfid-hint">
-                            The UID is captured automatically. Manual UID entry is disabled.
-                        </div>
+                    <div>
+                        <h6 class="rfid-card-title">RFID Registration Details</h6>
+                        <p class="rfid-card-subtitle">
+                            Select a student and automatically capture their RFID card.
+                        </p>
                     </div>
+                </div>
 
-                    @if($editing)
-                        <div class="col-md-6">
+                <div class="rfid-card-body">
+
+                    <div class="row g-4">
+
+                        <div class="col-12">
                             <label class="form-label">
-                                Card Status <span class="text-danger">*</span>
+                                Student <span class="text-danger">*</span>
                             </label>
 
-                            <select name="status" class="form-select" required>
-                                <option value="active"
-                                    @selected(old('status', $card->status) === 'active')>
-                                    Active
-                                </option>
+                            <select
+                                name="student_id"
+                                id="rfid-student"
+                                class="form-select"
+                                required
+                            >
+                                <option value="">Select student</option>
 
-                                <option value="inactive"
-                                    @selected(old('status', $card->status) === 'inactive')>
-                                    Inactive
-                                </option>
+                                @foreach($students as $student)
+                                    <option
+                                        value="{{ $student->id }}"
+                                        @selected((string) $selectedStudent === (string) $student->id)
+                                    >
+                                        {{ $student->full_name }} — {{ $student->student_id }}
+                                    </option>
+                                @endforeach
                             </select>
 
-                            @error('status')
+                            @error('student_id')
                                 <div class="text-danger small mt-1">{{ $message }}</div>
                             @enderror
 
                             <div class="rfid-hint">
-                                Inactive cards must not be accepted for attendance verification.
+                                Select the student before scanning their RFID card.
                             </div>
                         </div>
-                    @endif
 
+                        <div class="col-12">
+                            <label class="form-label">
+                                RFID Card UID <span class="text-danger">*</span>
+                            </label>
+
+                            <input
+                                type="hidden"
+                                name="uid"
+                                id="rfid_uid"
+                                value="{{ $currentUid }}"
+                                required
+                            >
+
+                            <div class="rfid-scanner-panel">
+
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                    <div>
+                                        <div class="fw-semibold" style="font-size:13px;">
+                                            RFID Scanner Connection
+                                        </div>
+
+                                        <div class="rfid-hint mt-1">
+                                            Connect the ESP32 through USB to capture the UID.
+                                        </div>
+                                    </div>
+
+                                    <span id="rfid-connection-status"
+                                          class="rfid-scanner-status disconnected">
+                                        <span class="rfid-scanner-dot"></span>
+                                        Disconnected
+                                    </span>
+                                </div>
+
+                                <div class="rfid-scanner-display" id="rfid-scanner-display">
+                                    <i class="bi bi-credit-card scan-display-icon"
+                                       id="rfid-display-icon"></i>
+
+                                    <div class="scan-display-text" id="rfid-display-text">
+                                        Scanner not connected
+                                    </div>
+
+                                    <div class="scan-display-subtext" id="rfid-display-subtext">
+                                        Connect the ESP32 to begin RFID registration.
+                                    </div>
+                                </div>
+
+                                <div class="rfid-scanner-controls">
+
+                                    <button type="button"
+                                            class="rfid-scan-btn"
+                                            id="rfid-connect-btn">
+                                        <i class="bi bi-usb me-1"></i>
+                                        Connect ESP32
+                                    </button>
+
+                                    <button type="button"
+                                            class="rfid-scan-btn"
+                                            id="rfid-start-btn"
+                                            disabled>
+                                        <i class="bi bi-broadcast me-1"></i>
+                                        Start Scanning
+                                    </button>
+
+                                    <button type="button"
+                                            class="rfid-scan-btn stop"
+                                            id="rfid-stop-btn"
+                                            disabled>
+                                        <i class="bi bi-stop-circle me-1"></i>
+                                        Stop Scanning
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            id="rfid-disconnect-btn"
+                                            style="min-height:42px;border-radius:9px;font-size:13px;"
+                                            disabled>
+                                        <i class="bi bi-plug me-1"></i>
+                                        Disconnect
+                                    </button>
+
+                                </div>
+
+                                <div class="mt-4">
+                                    <label class="form-label">Captured UID</label>
+
+                                    <div class="border rounded-3 p-3 bg-light">
+                                        <div id="rfid-captured-display"
+                                             class="rfid-uid-display text-muted"
+                                             style="font-size:16px;letter-spacing:1px;">
+                                            Awaiting scan
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            @error('uid')
+                                <div class="text-danger small mt-2">{{ $message }}</div>
+                            @enderror
+
+                            <div class="rfid-hint">
+                                The UID is captured automatically. Manual UID entry is disabled.
+                            </div>
+                        </div>
+
+                        @if($editing)
+                            <div class="col-md-6">
+                                <label class="form-label">
+                                    Card Status <span class="text-danger">*</span>
+                                </label>
+
+                                <select name="status" class="form-select" required>
+                                    <option value="active"
+                                        @selected(old('status', $card->status) === 'active')>
+                                        Active
+                                    </option>
+
+                                    <option value="inactive"
+                                        @selected(old('status', $card->status) === 'inactive')>
+                                        Inactive
+                                    </option>
+                                </select>
+
+                                @error('status')
+                                    <div class="text-danger small mt-1">{{ $message }}</div>
+                                @enderror
+
+                                <div class="rfid-hint">
+                                    Inactive cards must not be accepted for attendance verification.
+                                </div>
+                            </div>
+                        @endif
+
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <div class="rfid-card">
+            <div class="rfid-card">
 
-            <div class="rfid-card-header">
-                <div class="rfid-section-icon green">
-                    <i class="bi bi-broadcast"></i>
-                </div>
-
-                <div>
-                    <h6 class="rfid-card-title">RFID Scanning Instructions</h6>
-                    <p class="rfid-card-subtitle">
-                        Follow these steps to register a student's RFID card.
-                    </p>
-                </div>
-            </div>
-
-            <div class="rfid-card-body">
-                <div class="rfid-info">
-
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="rfid-scan-icon">
-                            <i class="bi bi-credit-card"></i>
-                        </div>
-
-                        <div>
-                            <div class="fw-bold mb-1" style="font-size:13px;color:#e87924;">
-                                Automatic RFID Registration
-                            </div>
-
-                            <div class="text-muted" style="font-size:13px;">
-                                The card UID will automatically appear when the card is scanned.
-                            </div>
-                        </div>
+                <div class="rfid-card-header">
+                    <div class="rfid-section-icon green">
+                        <i class="bi bi-broadcast"></i>
                     </div>
 
-                    <hr class="my-3" style="border-color:rgba(232,121,36,.25);">
-
-                    <div style="font-size:13px;">
-                        <div class="fw-semibold mb-3">Registration Steps</div>
-
-                        <div class="mb-2">
-                            <i class="bi bi-1-circle-fill text-success me-2"></i>
-                            Select the student.
-                        </div>
-
-                        <div class="mb-2">
-                            <i class="bi bi-2-circle-fill text-success me-2"></i>
-                            Connect the ESP32 using USB.
-                        </div>
-
-                        <div class="mb-2">
-                            <i class="bi bi-3-circle-fill text-success me-2"></i>
-                            Wait until the ESP32 is ready, then start scanning.
-                        </div>
-
-                        <div class="mb-2">
-                            <i class="bi bi-4-circle-fill text-success me-2"></i>
-                            Tap the RFID card on the MFRC522.
-                        </div>
-
-                        <div class="mb-2">
-                            <i class="bi bi-5-circle-fill text-success me-2"></i>
-                            Wait for the UID to appear automatically.
-                        </div>
-
-                        <div>
-                            <i class="bi bi-6-circle-fill text-success me-2"></i>
-                            Register the card.
-                        </div>
+                    <div>
+                        <h6 class="rfid-card-title">RFID Scanning Instructions</h6>
+                        <p class="rfid-card-subtitle">
+                            Follow these steps to register a student's RFID card.
+                        </p>
                     </div>
-
                 </div>
+
+                <div class="rfid-card-body">
+                    <div class="rfid-info">
+
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rfid-scan-icon">
+                                <i class="bi bi-credit-card"></i>
+                            </div>
+
+                            <div>
+                                <div class="fw-bold mb-1" style="font-size:13px;color:#e87924;">
+                                    Automatic RFID Registration
+                                </div>
+
+                                <div class="text-muted" style="font-size:13px;">
+                                    The card UID will automatically appear when the card is scanned.
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-3" style="border-color:rgba(232,121,36,.25);">
+
+                        <div style="font-size:13px;">
+                            <div class="fw-semibold mb-3">Registration Steps</div>
+
+                            <div class="mb-2">
+                                <i class="bi bi-1-circle-fill text-success me-2"></i>
+                                Select the student.
+                            </div>
+
+                            <div class="mb-2">
+                                <i class="bi bi-2-circle-fill text-success me-2"></i>
+                                Connect the ESP32 using USB.
+                            </div>
+
+                            <div class="mb-2">
+                                <i class="bi bi-3-circle-fill text-success me-2"></i>
+                                Wait until the ESP32 is ready, then start scanning.
+                            </div>
+
+                            <div class="mb-2">
+                                <i class="bi bi-4-circle-fill text-success me-2"></i>
+                                Tap the RFID card on the MFRC522.
+                            </div>
+
+                            <div class="mb-2">
+                                <i class="bi bi-5-circle-fill text-success me-2"></i>
+                                Wait for the UID to appear automatically.
+                            </div>
+
+                            <div>
+                                <i class="bi bi-6-circle-fill text-success me-2"></i>
+                                Register the card.
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="rfid-form-actions">
+                    <a href="{{ route('rfid.index') }}" class="btn btn-cancel">
+                        <i class="bi bi-x-circle"></i>
+                        Cancel
+                    </a>
+
+                    <button type="submit" class="btn btn-submit" id="rfid-submit-btn">
+                        <i class="bi bi-check-circle"></i>
+                        {{ $editing ? 'Save Changes' : 'Register RFID Card' }}
+                    </button>
+                </div>
+
             </div>
 
-            <div class="rfid-form-actions">
-                <a href="{{ route('rfid.index') }}" class="btn btn-cancel">
-                    <i class="bi bi-x-circle"></i>
+        </fieldset>
+    </form>
+
+</div>
+
+@if($editing && !$isAuthorized)
+    <div
+        class="rfid-auth-overlay"
+        id="rfid-auth-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rfid-auth-title"
+    >
+        <div class="rfid-auth-modal">
+
+            <div class="rfid-auth-header">
+                <div class="rfid-auth-icon">
+                    <i class="bi bi-shield-lock-fill"></i>
+                </div>
+
+                <h4 class="rfid-auth-title" id="rfid-auth-title">
+                    Admin Authorization Required
+                </h4>
+
+                <p class="rfid-auth-description">
+                    Enter your administrator password to continue editing this registered credential.
+                </p>
+            </div>
+
+            <div class="rfid-auth-body">
+                <label for="rfid-admin-password">
+                    Administrator Password
+                </label>
+
+                <div class="rfid-auth-password-wrap">
+                    <input
+                        type="password"
+                        id="rfid-admin-password"
+                        autocomplete="current-password"
+                        placeholder="Enter your administrator password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="rfid-auth-toggle"
+                        id="rfid-auth-toggle"
+                        aria-label="Show password"
+                    >
+                        <i class="bi bi-eye"></i>
+                    </button>
+                </div>
+
+                <div class="rfid-auth-error" id="rfid-auth-error" role="alert"></div>
+            </div>
+
+            <div class="rfid-auth-actions">
+                <button
+                    type="button"
+                    class="rfid-auth-cancel"
+                    id="rfid-auth-cancel"
+                >
                     Cancel
-                </a>
+                </button>
 
-                <button type="submit" class="btn btn-submit" id="rfid-submit-btn">
-                    <i class="bi bi-check-circle"></i>
-                    {{ $editing ? 'Save Changes' : 'Register RFID Card' }}
+                <button
+                    type="button"
+                    class="rfid-auth-submit"
+                    id="rfid-auth-submit"
+                >
+                    <i class="bi bi-unlock me-1"></i>
+                    Authorize
                 </button>
             </div>
 
         </div>
-
-    </form>
-
-</div>
+    </div>
+@endif
 
 @endsection
 
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | Browser Back/Forward Cache Protection
+    |--------------------------------------------------------------------------
+    */
+
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+            window.location.reload();
+        }
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | RFID Edit Authorization
+    |--------------------------------------------------------------------------
+    */
+
+    const editing = @json($editing);
+    const alreadyAuthorized = @json($isAuthorized);
+
+    const authOverlay = document.getElementById('rfid-auth-overlay');
+    const authPassword = document.getElementById('rfid-admin-password');
+    const authSubmit = document.getElementById('rfid-auth-submit');
+    const authCancel = document.getElementById('rfid-auth-cancel');
+    const authToggle = document.getElementById('rfid-auth-toggle');
+    const authError = document.getElementById('rfid-auth-error');
+
+    const editFields = document.getElementById('rfid-edit-fields');
+    const lockedMessage = document.getElementById('rfid-auth-locked-message');
+    const successMessage = document.getElementById('rfid-auth-success');
+
+    const csrfToken = document.querySelector(
+        'meta[name="csrf-token"]'
+    )?.content;
+
+    let authorizationInProgress = false;
+
+    function showAuthorizationError(message) {
+        if (!authError) {
+            return;
+        }
+
+        authError.textContent = message;
+        authError.classList.add('show');
+    }
+
+    function clearAuthorizationError() {
+        if (!authError) {
+            return;
+        }
+
+        authError.textContent = '';
+        authError.classList.remove('show');
+    }
+
+    function unlockRfidForm() {
+        if (editFields) {
+            editFields.disabled = false;
+        }
+
+        if (authOverlay) {
+            authOverlay.remove();
+        }
+
+        if (lockedMessage) {
+            lockedMessage.classList.remove('show');
+        }
+
+        if (successMessage) {
+            successMessage.classList.add('show');
+        }
+
+        if (authPassword) {
+            authPassword.value = '';
+        }
+    }
+
+    if (editing && alreadyAuthorized) {
+        unlockRfidForm();
+    }
+
+    if (authOverlay && authPassword) {
+        setTimeout(function () {
+            authPassword.focus();
+        }, 100);
+    }
+
+    if (authToggle && authPassword) {
+        authToggle.addEventListener('click', function () {
+            const showing = authPassword.type === 'text';
+
+            authPassword.type = showing ? 'password' : 'text';
+
+            authToggle.innerHTML = showing
+                ? '<i class="bi bi-eye"></i>'
+                : '<i class="bi bi-eye-slash"></i>';
+
+            authToggle.setAttribute(
+                'aria-label',
+                showing ? 'Show password' : 'Hide password'
+            );
+        });
+    }
+
+    if (authCancel) {
+        authCancel.addEventListener('click', function () {
+            window.location.href = @json(route('rfid.index'));
+        });
+    }
+
+    async function authorizeRfidEditing() {
+        if (!editing || !authPassword || authorizationInProgress) {
+            return;
+        }
+
+        const password = authPassword.value;
+
+        clearAuthorizationError();
+
+        if (!password.trim()) {
+            showAuthorizationError('Please enter your administrator password.');
+            authPassword.focus();
+            return;
+        }
+
+        if (!csrfToken) {
+            showAuthorizationError('Security token is missing. Refresh the page and try again.');
+            return;
+        }
+
+        authorizationInProgress = true;
+
+        authSubmit.disabled = true;
+        authSubmit.innerHTML =
+            '<span class="spinner-border spinner-border-sm me-2"></span>Verifying...';
+
+        try {
+            const response = await fetch(
+                @json(route('rfid.authorize-edit', $card)),
+                {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        password: password
+                    })
+                }
+            );
+
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                if (response.status === 401) {
+                    throw new Error(
+                        'Your login session has expired. Please log in again.'
+                    );
+                }
+
+                if (response.status === 403) {
+                    throw new Error(
+                        'Only an administrator can authorize this edit.'
+                    );
+                }
+
+                throw new Error(
+                    data.message || 'Password verification failed. Please try again.'
+                );
+            }
+
+            if (!data.authorized) {
+                throw new Error(
+                    data.message || 'Authorization could not be completed.'
+                );
+            }
+
+            unlockRfidForm();
+
+        } catch (error) {
+            showAuthorizationError(
+                error.message || 'An unexpected error occurred.'
+            );
+
+            authPassword.value = '';
+            authPassword.focus();
+
+        } finally {
+            authorizationInProgress = false;
+
+            if (authSubmit && document.body.contains(authSubmit)) {
+                authSubmit.disabled = false;
+                authSubmit.innerHTML =
+                    '<i class="bi bi-unlock me-1"></i>Authorize';
+            }
+        }
+    }
+
+    if (authSubmit) {
+        authSubmit.addEventListener('click', authorizeRfidEditing);
+    }
+
+    if (authPassword) {
+        authPassword.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                authorizeRfidEditing();
+            }
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RFID USB Serial Scanner
+    |--------------------------------------------------------------------------
+    */
 
     const connectButton = document.getElementById('rfid-connect-btn');
     const startButton = document.getElementById('rfid-start-btn');
@@ -823,8 +1344,6 @@ document.addEventListener('DOMContentLoaded', function () {
         } finally {
             writer.releaseLock();
         }
-
-        console.log('[ESP32 TX]', command);
     }
 
     function clearCapturedUID() {
@@ -902,9 +1421,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        console.log('[ESP32 RX]', line);
-
-        // ESP32 startup and STATUS confirmation.
         if (
             line === 'SYSTEM_READY' ||
             line === 'SYSTEM READY' ||
@@ -926,7 +1442,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // RFID scanning mode confirmation.
         if (line === 'RFID_SCAN_READY') {
             clearTimeout(scanReadyTimeout);
 
@@ -950,7 +1465,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // Ignore informational status lines.
         if (
             line.startsWith('WIFI:') ||
             line.startsWith('FINGERPRINT:') ||
@@ -963,7 +1477,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // Accept the common RFID UID response formats.
         const match = line.match(
             /^(?:RFID_UID|UID|RFID)\s*[:=]\s*([a-fA-F0-9:\-\s]+)$/i
         );
@@ -1108,10 +1621,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             updateButtons();
 
-            // Start receiving serial data before sending STATUS.
             readSerialLoop();
 
-            // USB serial opening may reset the ESP32.
             await new Promise(resolve => setTimeout(resolve, 1500));
 
             if (!connected) {
@@ -1308,7 +1819,6 @@ document.addEventListener('DOMContentLoaded', function () {
             console.warn('Reader cancellation:', error);
         }
 
-        // Allow the read loop to release its reader lock.
         for (let attempt = 0; attempt < 30 && readLoopRunning; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 100));
         }
@@ -1377,7 +1887,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // Store the normalized UID before submitting.
         uidInput.value = uid;
 
         scanning = false;
@@ -1385,7 +1894,6 @@ document.addEventListener('DOMContentLoaded', function () {
         clearTimeout(readyTimeout);
         clearTimeout(scanReadyTimeout);
 
-        // Do not delay form submission.
         if (connected) {
             sendCommand('RFID_SCAN_STOP').catch(function (error) {
                 console.warn('Could not stop RFID scanner:', error);
@@ -1393,7 +1901,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Initial page state.
     updateButtons();
 
     const existingUID = @json($currentUid);

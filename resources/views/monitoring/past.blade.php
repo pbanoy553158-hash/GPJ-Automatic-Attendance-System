@@ -58,6 +58,7 @@
         align-items: center;
         justify-content: center;
         font-size: 18px;
+        flex-shrink: 0;
     }
 
     .section-heading h3 {
@@ -73,10 +74,16 @@
         margin: 3px 0 0;
     }
 
+    /* Filter Layout */
     .filter-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        align-items: end;
         gap: 14px;
+    }
+
+    .filter-field {
+        min-width: 0;
     }
 
     .filter-field label {
@@ -96,12 +103,20 @@
         font-size: 13px;
         color: #334155;
         background: #fff;
+        outline: none;
+        transition: border-color .2s, box-shadow .2s;
+    }
+
+    .filter-field select:focus {
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232, 121, 36, .12);
     }
 
     .filter-actions {
         display: flex;
+        align-items: center;
         gap: 9px;
-        margin-top: 16px;
+        padding-bottom: 1px;
     }
 
     .btn-orange,
@@ -109,7 +124,7 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 39px;
+        min-height: 42px;
         padding: 0 16px;
         border-radius: 9px;
         font-size: 12px;
@@ -117,6 +132,8 @@
         text-decoration: none;
         border: 0;
         cursor: pointer;
+        white-space: nowrap;
+        transition: background .2s, transform .2s;
     }
 
     .btn-orange {
@@ -143,16 +160,18 @@
         font-size: 12px;
         color: #64748b;
         margin-left: auto;
+        white-space: nowrap;
     }
 
     .table-wrap {
         overflow-x: auto;
+        width: 100%;
     }
 
     .history-table {
         width: 100%;
         border-collapse: collapse;
-        min-width: 850px;
+        min-width: 1050px;
     }
 
     .history-table th {
@@ -163,8 +182,10 @@
         letter-spacing: .04em;
         font-weight: 750;
         padding: 13px 12px;
-        text-align: left;
+        text-align: center;
+        vertical-align: middle;
         border-bottom: 1px solid #e5e7eb;
+        white-space: nowrap;
     }
 
     .history-table td {
@@ -192,6 +213,23 @@
         margin-top: 4px;
     }
 
+    .time-schedule {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: #fff7ed;
+        color: #c45d16;
+        font-size: 12px;
+        font-weight: 750;
+        white-space: nowrap;
+    }
+
+    .time-schedule i {
+        font-size: 11px;
+    }
+
     .session-count {
         display: inline-flex;
         padding: 5px 9px;
@@ -200,6 +238,7 @@
         color: #475569;
         font-size: 11px;
         font-weight: 700;
+        white-space: nowrap;
     }
 
     .status-ended {
@@ -236,79 +275,111 @@
         margin: 0;
     }
 
+    /* Responsive */
+    @media(max-width: 900px) {
+        .filter-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .filter-actions {
+            grid-column: 1 / -1;
+            justify-content: flex-start;
+        }
+    }
+
     @media(max-width: 767px) {
         .management-hero {
             padding: 22px;
+        }
+
+        .management-card {
+            padding: 16px;
         }
 
         .filter-grid {
             grid-template-columns: 1fr;
         }
 
-        .management-card {
-            padding: 16px;
+        .filter-actions {
+            grid-column: auto;
+            flex-wrap: wrap;
+        }
+
+        .filter-actions .btn-orange,
+        .filter-actions .btn-light {
+            flex: 1;
+        }
+
+        .section-heading {
+            flex-wrap: wrap;
+        }
+
+        .result-count {
+            width: 100%;
+            margin-left: 53px;
         }
     }
 </style>
 
 <div class="management-page">
 
+    {{-- Page Header --}}
     <div class="management-hero">
         <h2>Completed Class Attendance</h2>
         <p>
-            Select a classroom, course, and schedule to view the complete
-            attendance list of the class.
+            View and manage completed class attendance records by classroom
+            and schedule.
         </p>
     </div>
 
+    {{-- Filters --}}
     <div class="management-card">
         <div class="section-heading">
             <div class="section-icon">
                 <i class="fas fa-filter"></i>
             </div>
+
             <div>
                 <h3>Choose Class</h3>
-                <p>Filter completed attendance records by class information.</p>
+                <p>Find completed attendance records using the classroom and schedule.</p>
             </div>
         </div>
 
         <form method="GET" action="{{ route('monitoring.past') }}">
             <div class="filter-grid">
 
+                {{-- Classroom Filter --}}
                 <div class="filter-field">
                     <label for="classroom">Classroom / Room</label>
+
                     <select name="classroom" id="classroom">
                         <option value="">All Classrooms</option>
+
                         @foreach($classrooms as $classroom)
-                            <option value="{{ $classroom }}"
-                                @selected(($filters['classroom'] ?? '') === $classroom)>
+                            <option
+                                value="{{ $classroom }}"
+                                @selected((string)($filters['classroom'] ?? '') === (string)$classroom)
+                            >
                                 {{ $classroom }}
                             </option>
                         @endforeach
                     </select>
                 </div>
 
-                <div class="filter-field">
-                    <label for="course">Course</label>
-                    <select name="course" id="course">
-                        <option value="">All Courses</option>
-                        @foreach($courses as $course)
-                            <option value="{{ $course }}"
-                                @selected(($filters['course'] ?? '') === $course)>
-                                {{ $course }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
+                {{-- Schedule Filter --}}
                 <div class="filter-field">
                     <label for="schedule_id">Schedule</label>
+
                     <select name="schedule_id" id="schedule_id">
                         <option value="">All Schedules</option>
+
                         @foreach($schedules as $schedule)
-                            <option value="{{ $schedule->id }}"
-                                @selected((string)($filters['schedule_id'] ?? '') === (string)$schedule->id)>
+                            <option
+                                value="{{ $schedule->id }}"
+                                @selected((string)($filters['schedule_id'] ?? '') === (string)$schedule->id)
+                            >
                                 {{ $schedule->name }}
+
                                 @if($schedule->year_level)
                                     · {{ $schedule->year_level }}
                                 @endif
@@ -317,26 +388,33 @@
                     </select>
                 </div>
 
-            </div>
+                {{-- Filter Buttons --}}
+                <div class="filter-actions">
+                    <button type="submit" class="btn-orange">
+                        <i class="fas fa-search mr-1"></i>
+                        Find Records
+                    </button>
 
-            <div class="filter-actions">
-                <button type="submit" class="btn-orange">
-                    <i class="fas fa-search mr-1"></i>
-                    Find Class Attendance
-                </button>
+                    <a
+                        href="{{ route('monitoring.past') }}"
+                        class="btn-light"
+                    >
+                        <i class="fas fa-undo mr-1"></i>
+                        Reset
+                    </a>
+                </div>
 
-                <a href="{{ route('monitoring.past') }}" class="btn-light">
-                    Reset Filters
-                </a>
             </div>
         </form>
     </div>
 
+    {{-- Attendance Records --}}
     <div class="management-card">
         <div class="section-heading">
             <div class="section-icon">
                 <i class="fas fa-clipboard-list"></i>
             </div>
+
             <div>
                 <h3>Class Attendance Records</h3>
                 <p>
@@ -351,12 +429,15 @@
         </div>
 
         @if($classGroups->isNotEmpty())
+
             <div class="table-wrap">
                 <table class="history-table">
+
                     <thead>
                         <tr>
                             <th>Class / Schedule</th>
                             <th>Classroom</th>
+                            <th>Time Schedule</th>
                             <th>Course</th>
                             <th>Year Level</th>
                             <th>Attendance Date</th>
@@ -368,32 +449,48 @@
 
                     <tbody>
                         @foreach($classGroups as $group)
+
                             <tr>
+                                {{-- Class / Schedule --}}
                                 <td>
                                     <span class="class-name">
                                         {{ $group['schedule_name'] }}
                                     </span>
+
                                     <span class="sub-text">
                                         Schedule #{{ $group['schedule_id'] }}
                                     </span>
                                 </td>
 
+                                {{-- Classroom --}}
                                 <td>
                                     {{ $group['classroom'] }}
                                 </td>
 
+                                {{-- Time Schedule --}}
+                                <td>
+                                    <span class="time-schedule">
+                                        <i class="far fa-clock"></i>
+                                        {{ $group['time_schedule'] ?? 'Not Set' }}
+                                    </span>
+                                </td>
+
+                                {{-- Course --}}
                                 <td>
                                     {{ $group['course'] }}
                                 </td>
 
+                                {{-- Year Level --}}
                                 <td>
                                     {{ $group['year_level'] ?: '—' }}
                                 </td>
 
+                                {{-- Attendance Date --}}
                                 <td>
                                     {{ \Carbon\Carbon::parse($group['attendance_date'])->format('M d, Y') }}
                                 </td>
 
+                                {{-- Sessions --}}
                                 <td>
                                     <span class="session-count">
                                         {{ $group['session_count'] }}
@@ -401,10 +498,14 @@
                                     </span>
                                 </td>
 
+                                {{-- Status --}}
                                 <td>
-                                    <span class="status-ended">Completed</span>
+                                    <span class="status-ended">
+                                        Completed
+                                    </span>
                                 </td>
 
+                                {{-- Action --}}
                                 <td>
                                     <a
                                         href="{{ route('monitoring.past.show', $group['session']->id) }}"
@@ -415,23 +516,34 @@
                                     </a>
                                 </td>
                             </tr>
+
                         @endforeach
                     </tbody>
+
                 </table>
             </div>
+
         @else
+
             <div class="empty-state">
                 <i class="fas fa-folder-open"></i>
+
                 <h4>No Completed Class Attendance</h4>
+
                 <p>
                     No completed attendance records match your selected filters.
                 </p>
             </div>
+
         @endif
     </div>
 
+    {{-- Back Button --}}
     <div>
-        <a href="{{ route('monitoring.index') }}" class="btn-light">
+        <a
+            href="{{ route('monitoring.index') }}"
+            class="btn-light"
+        >
             <i class="fas fa-arrow-left mr-1"></i>
             Back to Attendance Monitoring
         </a>

@@ -12,6 +12,7 @@ use App\Http\Controllers\AttendanceSessionController;
 use App\Http\Controllers\ClassroomAutomationController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SmsNotificationController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Support\Facades\Route;
@@ -113,7 +114,31 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
-    | Schedule Management
+    | Credential Authorization - Admin Only
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware([
+        EnsureUserHasRole::class . ':admin',
+    ])->group(function () {
+
+        // RFID edit authorization
+        Route::post('/rfid/{rfid}/authorize-edit', [
+            RfidCardController::class,
+            'authorizeEdit',
+        ])->name('rfid.authorize-edit');
+
+        // Fingerprint edit authorization
+        Route::post('/fingerprints/{fingerprint}/authorize-edit', [
+            FingerprintController::class,
+            'authorizeEdit',
+        ])->name('fingerprints.authorize-edit');
+
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Schedule Management - Admin Only
     |--------------------------------------------------------------------------
     */
 
@@ -150,6 +175,21 @@ Route::middleware([
             ScheduleController::class,
             'destroy',
         ])->name('destroy');
+
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Audit Logs - Admin Only
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware([
+        EnsureUserHasRole::class . ':admin',
+    ])->prefix('admin/audit-logs')->name('audit-logs.')->group(function () {
+
+        Route::get('/', [AuditLogController::class, 'index'])
+            ->name('index');
 
     });
 

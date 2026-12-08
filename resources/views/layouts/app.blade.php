@@ -273,8 +273,9 @@
                     <span>System Settings</span>
                 </a>
 
-                <a href="{{ route('modules.placeholder', ['module' => 'audit-logs']) }}"
-                   class="sidebar-link {{ request()->is('modules/audit-logs') ? 'active' : '' }}">
+                {{-- AUDIT LOGS: ADMIN ONLY --}}
+                <a href="{{ route('audit-logs.index') }}"
+                   class="sidebar-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
                     <i class="bi bi-journal-text"></i>
                     <span>Audit Logs</span>
                 </a>
@@ -431,7 +432,7 @@
 
 </div>
 
-{{-- Bootstrap JavaScript for modals, alerts, and dismiss buttons --}}
+{{-- Bootstrap JavaScript --}}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 @stack('scripts')

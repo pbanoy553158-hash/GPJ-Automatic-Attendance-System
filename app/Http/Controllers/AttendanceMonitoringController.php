@@ -529,6 +529,7 @@ class AttendanceMonitoringController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    
     public function past(Request $request)
     {
         $validated = $request->validate([
@@ -575,6 +576,21 @@ class AttendanceMonitoringController extends Controller
                     ->filter()
                     ->map(fn ($value) => Carbon::parse($value));
 
+                // Format the schedule times for display.
+                $formatTime = function ($time) {
+                    if (!$time) {
+                        return null;
+                    }
+
+                    return Carbon::parse(
+                        $time,
+                        $this->timezone()
+                    )->format('g:i A');
+                };
+
+                $startTime = $formatTime($schedule->school_start_time);
+                $endTime = $formatTime($schedule->time_out_time);
+
                 return [
                     'session' => $sessions->sortByDesc('id')->first(),
                     'schedule' => $schedule,
@@ -593,6 +609,14 @@ class AttendanceMonitoringController extends Controller
 
                     'year_level' => $schedule->year_level,
                     'schedule_name' => $schedule->name,
+
+                    // Example: 9:00 AM - 10:00 AM
+                    'time_schedule' => ($startTime && $endTime)
+                        ? $startTime . ' - ' . $endTime
+                        : 'Not Set',
+
+                    'school_start_time' => $schedule->school_start_time,
+                    'time_out_time' => $schedule->time_out_time,
 
                     'started_at' => $startedTimes->isNotEmpty()
                         ? $startedTimes->min()
@@ -663,65 +687,66 @@ class AttendanceMonitoringController extends Controller
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Past Attendance Details
-    |--------------------------------------------------------------------------
-    */
 
-    public function pastShow(AttendanceSession $session)
-    {
-        abort_unless(
-            $session->ended_at !== null
-                || in_array(
-                    $session->status,
-                    ['ended', 'completed'],
-                    true
-                ),
-            404
-        );
+        /*
+        |--------------------------------------------------------------------------
+        | Past Attendance Details
+        |--------------------------------------------------------------------------
+        */
 
-        $schedule = Schedule::findOrFail(
-            $session->schedule_id
-        );
+        public function pastShow(AttendanceSession $session)
+        {
+            abort_unless(
+                $session->ended_at !== null
+                    || in_array(
+                        $session->status,
+                        ['ended', 'completed'],
+                        true
+                    ),
+                404
+            );
 
-        $date = Carbon::parse(
-            $session->attendance_date,
-            $this->timezone()
-        )->startOfDay();
+            $schedule = Schedule::findOrFail(
+                $session->schedule_id
+            );
 
-        [$students, $summary] = $this->getClassAttendance(
-            $schedule,
-            $date,
-            true,
-            false
-        );
+            $date = Carbon::parse(
+                $session->attendance_date,
+                $this->timezone()
+            )->startOfDay();
 
-        $relatedSessions = AttendanceSession::query()
-            ->where('schedule_id', $schedule->id)
-            ->whereDate(
-                'attendance_date',
-                $date->toDateString()
-            )
-            ->where(function ($query) {
-                $query->whereNotNull('ended_at')
-                    ->orWhereIn('status', [
-                        'ended',
-                        'completed',
-                    ]);
-            })
-            ->orderBy('started_at')
-            ->get();
+            [$students, $summary] = $this->getClassAttendance(
+                $schedule,
+                $date,
+                true,
+                false
+            );
 
-        return view('monitoring.past-show', [
-            'session' => $session,
-            'relatedSessions' => $relatedSessions,
-            'schedule' => $schedule,
-            'date' => $date,
-            'students' => $students,
-            'summary' => $summary,
-        ]);
-    }
+            $relatedSessions = AttendanceSession::query()
+                ->where('schedule_id', $schedule->id)
+                ->whereDate(
+                    'attendance_date',
+                    $date->toDateString()
+                )
+                ->where(function ($query) {
+                    $query->whereNotNull('ended_at')
+                        ->orWhereIn('status', [
+                            'ended',
+                            'completed',
+                        ]);
+                })
+                ->orderBy('started_at')
+                ->get();
+
+            return view('monitoring.past-show', [
+                'session' => $session,
+                'relatedSessions' => $relatedSessions,
+                'schedule' => $schedule,
+                'date' => $date,
+                'students' => $students,
+                'summary' => $summary,
+            ]);
+        }
 
     /*
     |--------------------------------------------------------------------------
