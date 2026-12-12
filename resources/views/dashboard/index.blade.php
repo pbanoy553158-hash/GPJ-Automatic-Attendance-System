@@ -390,22 +390,24 @@
                 } elseif (str_contains($label, 'fingerprint')) {
                     $destination = route('fingerprints.index');
                 } elseif (str_contains($label, 'device')) {
-                    $destination = route('modules.placeholder', ['module' => 'devices']);
+                    $destination = auth()->user()->isAdmin()
+                        ? route('admin.devices.index')
+                        : route('classroom-automation.index');
                 } elseif (str_contains($label, 'schedule')) {
-                    $destination = route('modules.placeholder', ['module' => 'schedules']);
+                    $destination = route('schedules.index');
                 } elseif (str_contains($label, 'sms') || str_contains($label, 'notification')) {
-                    $destination = route('modules.placeholder', ['module' => 'sms']);
+                    $destination = route('sms.index');
                 } elseif (
                     str_contains($label, 'attendance') ||
                     str_contains($label, 'present') ||
                     str_contains($label, 'absent') ||
                     str_contains($label, 'late')
                 ) {
-                    $destination = route('modules.placeholder', ['module' => 'records']);
+                    $destination = route('reports.index', ['report_type' => 'detailed']);
                 } elseif (str_contains($label, 'report')) {
-                    $destination = route('modules.placeholder', ['module' => 'reports']);
+                    $destination = route('reports.index');
                 } elseif (str_contains($label, 'user')) {
-                    $destination = route('modules.placeholder', ['module' => 'users']);
+                    $destination = route('admin.users.index');
                 }
             @endphp
 
@@ -529,7 +531,7 @@
                 <p>Latest attendance records for today</p>
             </div>
 
-            <a href="{{ route('modules.placeholder', ['module' => 'records']) }}"
+            <a href="{{ route('reports.index', ['report_type' => 'detailed']) }}"
                class="view-all-link">
                 View All <i class="bi bi-arrow-right"></i>
             </a>
@@ -742,7 +744,7 @@
                         <p>Latest notification records</p>
                     </div>
 
-                    <a href="{{ route('modules.placeholder', ['module' => 'sms']) }}"
+                    <a href="{{ route('sms.index') }}"
                        class="view-all-link">
                         View All <i class="bi bi-arrow-right"></i>
                     </a>
@@ -801,7 +803,7 @@
                         <p>Registered attendance devices</p>
                     </div>
 
-                    <a href="{{ route('modules.placeholder', ['module' => 'devices']) }}"
+                    <a href="{{ auth()->user()->isAdmin() ? route('admin.devices.index') : route('classroom-automation.index') }}"
                        class="view-all-link">
                         View All <i class="bi bi-arrow-right"></i>
                     </a>

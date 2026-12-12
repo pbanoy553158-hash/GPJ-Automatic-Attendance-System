@@ -14,6 +14,202 @@ use Throwable;
 class StudentController extends Controller
 {
     /**
+     * Get the configured UM degree programs.
+     *
+     * Configuration:
+     * config/um_programs.php
+     *
+     * The program names are the top-level keys.
+     */
+    private function getProgramCourses(): array
+    {
+        $programs = config('um_programs', []);
+
+        return is_array($programs) ? $programs : [];
+    }
+
+    /**
+     * Get the program options required by the student forms.
+     */
+    private function studentFormData(Student $student): array
+    {
+        $programCourses = $this->getProgramCourses();
+
+        return [
+            'student' => $student,
+            'programCourses' => $programCourses,
+            'programOptions' => array_keys($programCourses),
+        ];
+    }
+
+    /**
+     * Normalize a typed program value to its configured name.
+     *
+     * This supports capitalization and whitespace differences.
+     * Partial or misspelled values are not silently assigned to a
+     * different program. The autocomplete field should provide
+     * suggestions and let the admin select the correct program.
+     */
+    private function normalizeProgramInput(Request $request): void
+    {
+        $typedProgram = trim((string) $request->input('program', ''));
+
+        if ($typedProgram === '') {
+            return;
+        }
+
+        foreach (array_keys($this->getProgramCourses()) as $configuredProgram) {
+            $configuredProgram = trim((string) $configuredProgram);
+
+            if (mb_strtolower($typedProgram) === mb_strtolower($configuredProgram)) {
+                $request->merge([
+                    'program' => $configuredProgram,
+                ]);
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Student registration and editing validation rules.
+     *
+     * IMPORTANT:
+     * - Program is required.
+     * - Program must match a configured UM program.
+     * - Course is intentionally not required or validated.
+     * - Existing students.course values are preserved.
+     */
+    private function studentValidationRules(
+        Request $request,
+        ?Student $student = null
+    ): array {
+        $programOptions = array_keys($this->getProgramCourses());
+
+        return [
+            'student_id' => [
+                'required',
+                'string',
+                'max:255',
+                $student
+                    ? Rule::unique('students', 'student_id')->ignore($student->id)
+                    : Rule::unique('students', 'student_id'),
+            ],
+
+            'first_name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'middle_name' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            'last_name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'gender' => [
+                'nullable',
+                'string',
+                'max:50',
+            ],
+
+            'date_of_birth' => [
+                'nullable',
+                'date',
+                'before_or_equal:today',
+            ],
+
+            /*
+            |--------------------------------------------------------------------------
+            | Program
+            |--------------------------------------------------------------------------
+            |
+            | The admin selects a configured UM degree program.
+            | The searchable input must submit the exact configured name.
+            |
+            */
+
+            'program' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::in($programOptions),
+            ],
+
+            /*
+            |--------------------------------------------------------------------------
+            | Year Level
+            |--------------------------------------------------------------------------
+            */
+
+            'year_level' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+
+            /*
+            |--------------------------------------------------------------------------
+            | Contact Information
+            |--------------------------------------------------------------------------
+            */
+
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+            ],
+
+            'contact_number' => [
+                'nullable',
+                'string',
+                'max:30',
+            ],
+
+            /*
+            |--------------------------------------------------------------------------
+            | Enrollment Information
+            |--------------------------------------------------------------------------
+            */
+
+            'enrollment_status' => [
+                'required',
+                Rule::in([
+                    'active',
+                    'inactive',
+                    'graduated',
+                    'transferred',
+                ]),
+            ],
+
+            'registration_date' => [
+                'nullable',
+                'date',
+            ],
+
+            /*
+            |--------------------------------------------------------------------------
+            | Student Photo
+            |--------------------------------------------------------------------------
+            */
+
+            'photo' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+            ],
+        ];
+    }
+
+    /**
      * Display active or archived students.
      */
     public function index(Request $request)
@@ -48,11 +244,17 @@ class StudentController extends Controller
                         ->orWhere('first_name', 'like', "%{$search}%")
                         ->orWhere('middle_name', 'like', "%{$search}%")
                         ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('program', 'like', "%{$search}%")
+
+                        // Retain search compatibility with legacy records.
                         ->orWhere('course', 'like', "%{$search}%");
                 });
             })
             ->when($request->filled('status'), function ($query) use ($request) {
-                $query->where('enrollment_status', $request->status);
+                $query->where(
+                    'enrollment_status',
+                    $request->status
+                );
             })
             ->latest()
             ->paginate(10)
@@ -74,9 +276,10 @@ class StudentController extends Controller
      */
     public function create()
     {
-        return view('students.create', [
-            'student' => new Student(),
-        ]);
+        return view(
+            'students.create',
+            $this->studentFormData(new Student)
+        );
     }
 
     /**
@@ -84,42 +287,25 @@ class StudentController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'student_id' => [
-                'required',
-                'string',
-                'max:255',
-                'unique:students,student_id',
-            ],
-            'first_name' => ['required', 'string', 'max:255'],
-            'middle_name' => ['nullable', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'gender' => ['nullable', 'string', 'max:50'],
-            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
-            'course' => ['nullable', 'string', 'max:255'],
-            'year_level' => ['nullable', 'string', 'max:100'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'contact_number' => ['nullable', 'string', 'max:30'],
-            'enrollment_status' => [
-                'required',
-                Rule::in(['active', 'inactive', 'graduated', 'transferred']),
-            ],
-            'registration_date' => ['nullable', 'date'],
-            'photo' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
-        ]);
+        $this->normalizeProgramInput($request);
 
+        $validated = $request->validate(
+            $this->studentValidationRules($request)
+        );
+
+        /*
+         * Remove the uploaded file from database attributes.
+         */
         unset($validated['photo']);
 
+        /*
+         * Upload student photo.
+         */
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')
                 ->store('students', 'public');
 
-            if (!$photoPath) {
+            if (! $photoPath) {
                 return back()
                     ->withInput()
                     ->withErrors([
@@ -132,6 +318,10 @@ class StudentController extends Controller
 
         try {
             $student = DB::transaction(function () use ($validated) {
+                /*
+                 * Only validated fields are saved.
+                 * No course value is required or inserted.
+                 */
                 $student = Student::create($validated);
 
                 $this->logStudentActivity(
@@ -144,8 +334,10 @@ class StudentController extends Controller
                 return $student;
             });
         } catch (Throwable $e) {
-            if (!empty($validated['photo_path'])) {
-                Storage::disk('public')->delete($validated['photo_path']);
+            if (! empty($validated['photo_path'])) {
+                Storage::disk('public')->delete(
+                    $validated['photo_path']
+                );
             }
 
             throw $e;
@@ -178,7 +370,10 @@ class StudentController extends Controller
      */
     public function edit(Student $student)
     {
-        return view('students.edit', compact('student'));
+        return view(
+            'students.edit',
+            $this->studentFormData($student)
+        );
     }
 
     /**
@@ -186,45 +381,28 @@ class StudentController extends Controller
      */
     public function update(Request $request, Student $student)
     {
-        $validated = $request->validate([
-            'student_id' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('students', 'student_id')->ignore($student->id),
-            ],
-            'first_name' => ['required', 'string', 'max:255'],
-            'middle_name' => ['nullable', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'gender' => ['nullable', 'string', 'max:50'],
-            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
-            'course' => ['nullable', 'string', 'max:255'],
-            'year_level' => ['nullable', 'string', 'max:100'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'contact_number' => ['nullable', 'string', 'max:30'],
-            'enrollment_status' => [
-                'required',
-                Rule::in(['active', 'inactive', 'graduated', 'transferred']),
-            ],
-            'registration_date' => ['nullable', 'date'],
-            'photo' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
-        ]);
+        $this->normalizeProgramInput($request);
 
+        $validated = $request->validate(
+            $this->studentValidationRules($request, $student)
+        );
+
+        /*
+         * Remove uploaded file from database attributes.
+         */
         unset($validated['photo']);
 
         $oldPhotoPath = $student->photo_path;
         $newPhotoPath = null;
 
+        /*
+         * Upload replacement photo if provided.
+         */
         if ($request->hasFile('photo')) {
             $newPhotoPath = $request->file('photo')
                 ->store('students', 'public');
 
-            if (!$newPhotoPath) {
+            if (! $newPhotoPath) {
                 return back()
                     ->withInput()
                     ->withErrors([
@@ -242,15 +420,24 @@ class StudentController extends Controller
             ) {
                 $student->refresh();
 
+                /*
+                 * Capture old values for audit logging.
+                 */
                 $oldValues = $this->studentAuditValues(
                     $student,
                     array_keys($validated)
                 );
 
+                /*
+                 * Update only validated fields.
+                 * The legacy course column is not changed.
+                 */
                 $student->update($validated);
-
                 $student->refresh();
 
+                /*
+                 * Capture updated values.
+                 */
                 $newValues = $this->studentAuditValues(
                     $student,
                     array_keys($validated)
@@ -272,6 +459,9 @@ class StudentController extends Controller
             throw $e;
         }
 
+        /*
+         * Delete old photo only after successful database update.
+         */
         if (
             $newPhotoPath &&
             $oldPhotoPath &&
@@ -295,13 +485,17 @@ class StudentController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $studentValues = $this->studentAuditValues($lockedStudent);
+            $studentValues = $this->studentAuditValues(
+                $lockedStudent
+            );
 
             /*
              * Deactivate active RFID and fingerprint credentials.
              * Existing manually inactive credentials are untouched.
              */
-            $this->deactivateStudentCredentials($lockedStudent->id);
+            $this->deactivateStudentCredentials(
+                $lockedStudent->id
+            );
 
             /*
              * Soft-delete the student.
@@ -343,8 +537,7 @@ class StudentController extends Controller
             $studentValues = $this->studentAuditValues($student);
 
             /*
-             * Ensure credentials that remained active during
-             * an earlier archive are properly marked before restoring.
+             * Ensure credentials are properly marked before restoring.
              */
             $this->deactivateStudentCredentials($student->id);
 
@@ -490,7 +683,11 @@ class StudentController extends Controller
             'last_name' => $student->last_name,
             'gender' => $student->gender,
             'date_of_birth' => $student->date_of_birth,
+            'program' => $student->program,
+
+            // Retained for legacy audit history.
             'course' => $student->course,
+
             'year_level' => $student->year_level,
             'email' => $student->email,
             'contact_number' => $student->contact_number,

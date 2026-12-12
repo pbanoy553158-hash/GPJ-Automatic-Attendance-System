@@ -17,7 +17,7 @@
             Update guardian contact information and linked students.
         </p>
     </div>
-
+    
     @include('guardians.form', ['isEdit' => true])
 
 </div>

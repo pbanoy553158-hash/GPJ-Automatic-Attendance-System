@@ -80,10 +80,11 @@
     }
 
     .hero-title {
-        font-size: 23px;
+        font-size: 26px;
         font-weight: 750;
-        letter-spacing: -.35px;
+        letter-spacing: -.45px;
         margin: 0 0 5px;
+        line-height: 1.3;
     }
 
     .hero-subtitle {
@@ -455,50 +456,50 @@
     /* RESULT MODAL */
 
     .attendance-result-modal .modal-dialog {
-        max-width: 900px;
+        max-width: 880px;
         margin: 1.25rem auto;
     }
 
     .attendance-result-modal .modal-content {
         border: 0;
-        border-radius: 18px;
+        border-radius: 20px;
         overflow: hidden;
         box-shadow: 0 20px 65px rgba(0,0,0,.24);
     }
 
     .credential-header {
-        padding: 19px 25px;
-        background: linear-gradient(120deg, #172033, #263b59);
-        color: #fff;
+        padding: 18px 25px;
+        background: #fff;
+        color: #172033;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 15px;
+        border-bottom: 3px solid #f47b20;
     }
 
     .credential-header-title {
-        font-size: 15px;
+        font-size: 16px;
         font-weight: 800;
         letter-spacing: .02em;
     }
 
     .credential-header-subtitle {
-        color: rgba(255,255,255,.7);
+        color: #788397;
         font-size: 12px;
         margin-top: 4px;
     }
 
     .credential-header .btn-close {
-        filter: invert(1);
-        opacity: .8;
+        opacity: .65;
     }
 
     .modal-hero-icon {
         width: 44px;
         height: 44px;
         border-radius: 12px;
-        background: rgba(255,255,255,.13);
-        color: #f4c99f;
+        background: #fff0e2;
+        color: #f47b20;
         font-size: 20px;
         display: flex;
         align-items: center;
@@ -507,10 +508,10 @@
     }
 
     .credential-body {
-        padding: 25px;
+        padding: 22px 25px;
         max-height: 76vh;
         overflow-y: auto;
-        background: #f8f9fb;
+        background: #fff;
     }
 
     .credential-institution {
@@ -518,17 +519,18 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding-bottom: 16px;
-        margin-bottom: 18px;
-        border-bottom: 1px solid #e7e9ee;
+        padding: 12px 15px;
+        margin-bottom: 16px;
+        border: 1px solid #e9edf3;
+        border-radius: 12px;
+        background: #f7f8fb;
     }
 
     .credential-institution-name {
         color: #273449;
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 800;
-        letter-spacing: .05em;
-        text-transform: uppercase;
+        letter-spacing: .01em;
     }
 
     .credential-institution-caption {
@@ -554,9 +556,9 @@
         display: flex;
         align-items: center;
         gap: 16px;
-        padding: 17px 19px;
-        border-radius: 12px;
-        margin-bottom: 18px;
+        padding: 14px 16px;
+        border-radius: 13px;
+        margin-bottom: 16px;
         background: #eaf7ef;
         border: 1px solid #d3eddd;
     }
@@ -622,36 +624,75 @@
         align-items: center;
         gap: 8px;
         color: #354258;
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: .035em;
-        margin: 20px 0 11px;
+        margin: 0;
     }
 
     .credential-section-title i {
-        color: #e9b98f;
-        font-size: 17px;
+        color: #f47b20;
+        font-size: 18px;
+    }
+
+    .credential-section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 20px 0 11px;
+    }
+
+    .attendance-status-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 88px;
+        padding: 7px 13px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        line-height: 1.2;
+    }
+
+    .attendance-status-chip.status-present {
+        color: #16834a;
+        background: #e3f6eb;
+    }
+
+    .attendance-status-chip.status-late {
+        color: #a96800;
+        background: #fff2d6;
+    }
+
+    .attendance-status-chip.status-absent {
+        color: #bd3540;
+        background: #fde9eb;
+    }
+
+    .attendance-status-chip.status-empty {
+        color: #687386;
+        background: #eef1f5;
     }
 
     .credential-profile {
         display: grid;
-        grid-template-columns: 150px minmax(0, 1fr);
-        gap: 22px;
-        padding: 20px;
-        border: 1px solid #e6e8ed;
-        border-radius: 13px;
+        grid-template-columns: 104px minmax(0, 1fr);
+        gap: 20px;
+        padding: 18px;
+        border: 1px solid #e6eaf0;
+        border-radius: 14px;
         background: #fff;
-        margin-bottom: 18px;
+        box-shadow: 0 3px 12px rgba(23,32,51,.035);
+        margin-bottom: 16px;
     }
 
     .credential-photo-wrap {
-        width: 150px;
-        height: 170px;
+        width: 104px;
+        height: 104px;
         overflow: hidden;
-        border: 1px solid #e4e6eb;
-        border-radius: 10px;
-        background: #fff3e8;
+        border: 4px solid #fff0e2;
+        border-radius: 50%;
+        background: #ffe6d0;
     }
 
     .credential-photo,
@@ -666,7 +707,7 @@
         align-items: center;
         justify-content: center;
         color: #e87924;
-        font-size: 55px;
+        font-size: 42px;
     }
 
     .credential-profile-content {
@@ -680,17 +721,17 @@
         color: #858d9a;
         font-size: 11px;
         font-weight: 750;
-        text-transform: uppercase;
+        text-transform: none;
         letter-spacing: .06em;
         margin-bottom: 5px;
     }
 
     .result-profile-name {
         color: #202c40;
-        font-size: 23px;
+        font-size: 22px;
         font-weight: 850;
         line-height: 1.25;
-        margin-bottom: 12px;
+        margin-bottom: 9px;
         overflow-wrap: anywhere;
     }
 
@@ -698,8 +739,8 @@
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        padding: 8px 11px;
-        border-radius: 7px;
+        padding: 6px 10px;
+        border-radius: 999px;
         background: #f1f4f8;
         color: #354258;
         font-size: 13px;
@@ -712,13 +753,13 @@
     .credential-academic-info {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 13px;
-        margin-top: 15px;
+        gap: 10px 18px;
+        margin-top: 12px;
     }
 
     .credential-academic-item {
-        border-bottom: 1px solid #edf0f3;
-        padding-bottom: 8px;
+        border-left: 2px solid #f4c99f;
+        padding-left: 9px;
         min-width: 0;
     }
 
@@ -745,11 +786,11 @@
     }
 
     .result-detail {
-        padding: 13px;
-        border: 1px solid #e7e9ee;
-        border-radius: 9px;
+        padding: 12px 13px;
+        border: 1px solid #e9edf3;
+        border-radius: 11px;
         min-width: 0;
-        background: #fff;
+        background: #f9fafc;
     }
 
     .result-detail-label {
@@ -782,7 +823,7 @@
     }
 
     .credential-footer {
-        padding: 14px 25px;
+        padding: 13px 25px;
         border-top: 1px solid #e8eaf0;
         background: #fff;
         display: flex;
@@ -814,7 +855,8 @@
         }
 
         .hero-title {
-            font-size: 19px;
+            font-size: 20px;
+            letter-spacing: -.3px;
         }
 
         .management-card-header {
@@ -868,22 +910,22 @@
         }
 
         .credential-profile {
-            grid-template-columns: 105px minmax(0, 1fr);
-            gap: 14px;
-            padding: 13px;
+            grid-template-columns: 82px minmax(0, 1fr);
+            gap: 13px;
+            padding: 14px;
         }
 
         .credential-photo-wrap {
-            width: 105px;
-            height: 125px;
+            width: 82px;
+            height: 82px;
         }
 
         .result-profile-name {
-            font-size: 19px;
+            font-size: 18px;
         }
 
         .credential-academic-info {
-            grid-template-columns: 1fr;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 9px;
         }
 
@@ -907,11 +949,22 @@
 
         .credential-profile {
             grid-template-columns: 1fr;
+            justify-items: center;
+            text-align: center;
         }
 
         .credential-photo-wrap {
-            width: 115px;
-            height: 135px;
+            width: 92px;
+            height: 92px;
+        }
+
+        .credential-profile-content {
+            align-items: center;
+        }
+
+        .credential-academic-info {
+            text-align: left;
+            width: 100%;
         }
 
         .credential-institution {
@@ -1109,7 +1162,7 @@
 
                     <div>
                         <div class="credential-header-title" id="attendanceResultModalLabel">
-                            STUDENT ATTENDANCE CREDENTIAL
+                            Student Attendance Credentials
                         </div>
 
                         <div class="credential-header-subtitle">
@@ -1203,14 +1256,19 @@
                     </div>
                 </div>
 
-                <div class="credential-section-title">
-                    <i class="bi bi-clipboard2-check"></i>
-                    Attendance Details
+                <div class="credential-section-heading">
+                    <div class="credential-section-title">
+                        <i class="bi bi-calendar-check"></i>
+                        Latest Attendance
+                    </div>
+
+                    <span class="attendance-status-chip status-empty"
+                          id="resultStatus"
+                          aria-live="polite">—</span>
                 </div>
 
                 <div class="result-details-grid">
                     @foreach([
-                        ['Attendance Status', 'resultStatus'],
                         ['Attendance Date', 'resultDate'],
                         ['Time In', 'resultTime'],
                         ['Class Schedule', 'resultSchedule'],
@@ -1404,12 +1462,18 @@ document.addEventListener('DOMContentLoaded', function () {
             Boolean(attendance.id) ||
             ['attendance_recorded', 'timed_in', 'time_in'].includes(action);
 
-        const statusText = firstValue(
+        const normalizedAttendanceStatus = String(firstValue(
             attendance.status,
             event.attendance_status,
-            event.status_label,
-            attendanceRecorded ? 'Recorded' : (identityVerified ? 'Verified' : 'Rejected')
-        );
+            ''
+        )).trim().toLowerCase();
+        const validAttendanceStatuses = ['present', 'late', 'absent'];
+        const attendanceStatusLabel = validAttendanceStatuses.includes(
+            normalizedAttendanceStatus
+        )
+            ? normalizedAttendanceStatus.charAt(0).toUpperCase() +
+                normalizedAttendanceStatus.slice(1)
+            : null;
 
         const banner = document.getElementById('resultBanner');
         const icon = document.getElementById('resultIcon');
@@ -1433,8 +1497,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             setText(
                 'resultHeading',
-                String(statusText).toLowerCase() === 'late'
-                    ? 'ATTENDANCE SUCCESSFULLY RECORDED — LATE'
+                attendanceStatusLabel
+                    ? `ATTENDANCE SUCCESSFULLY RECORDED — ${attendanceStatusLabel.toUpperCase()}`
                     : 'ATTENDANCE SUCCESSFULLY RECORDED'
             );
 
@@ -1455,6 +1519,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 'resultDescription',
                 'The student identity was verified, but the attendance record was not saved.'
             );
+        }
+
+        const statusElement = document.getElementById('resultStatus');
+
+        if (statusElement) {
+            statusElement.className = 'attendance-status-chip ' +
+                (attendanceStatusLabel
+                    ? `status-${normalizedAttendanceStatus}`
+                    : 'status-empty');
+            statusElement.textContent = attendanceStatusLabel ?? '—';
         }
 
         const studentName = firstValue(
@@ -1500,8 +1574,6 @@ document.addEventListener('DOMContentLoaded', function () {
             'resultStudentYear',
             section ? `${year ?? '—'} / Section ${section}` : year
         );
-
-        setText('resultStatus', statusText);
 
         setText(
             'resultDate',

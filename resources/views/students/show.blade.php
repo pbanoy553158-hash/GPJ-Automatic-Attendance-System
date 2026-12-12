@@ -24,18 +24,11 @@
 
 <div class="student-details-page">
 
-    {{-- Breadcrumb --}}
-    <div class="student-breadcrumb">
-        <a href="{{ route('students.index') }}">
-            <i class="bi bi-people me-1"></i> Students
-        </a>
-        <i class="bi bi-chevron-right"></i>
-        <span>Student Details</span>
-    </div>
-
-    {{-- Hero --}}
+    {{-- PAGE HEADER --}}
     <div class="student-details-hero">
+
         <div class="student-hero-content">
+
             <div class="student-hero-icon">
                 <i class="bi bi-person-vcard"></i>
             </div>
@@ -47,21 +40,39 @@
                     registered RFID cards, and attendance records.
                 </p>
             </div>
+
         </div>
 
+        {{-- Keep Edit button in its current position --}}
         <a href="{{ route('students.edit', $student) }}"
            class="student-hero-button">
             <i class="bi bi-pencil-square"></i>
             Edit Student
         </a>
+
     </div>
 
-    {{-- Student Profile --}}
+    {{-- BREADCRUMB: BELOW HEADER, OUTSIDE HERO --}}
+    <div class="student-breadcrumb">
+        <a href="{{ route('students.index') }}">
+            <i class="bi bi-people me-1"></i>
+            Students
+        </a>
+
+        <i class="bi bi-chevron-right"></i>
+
+        <span>Student Details</span>
+    </div>
+
+    {{-- STUDENT PROFILE --}}
     <div class="student-detail-card">
+
         <div class="student-profile-body">
 
             <div class="student-profile-photo">
+
                 @if($photoExists)
+
                     <img
                         src="{{ Storage::disk('public')->url($student->photo_path) }}"
                         alt="{{ $student->full_name }}"
@@ -71,17 +82,24 @@
                     <div class="student-photo-fallback" style="display:none;">
                         <i class="bi bi-person"></i>
                     </div>
+
                 @else
+
                     <div class="student-photo-fallback">
                         <i class="bi bi-person"></i>
                     </div>
+
                 @endif
+
             </div>
 
             <div class="student-profile-info">
+
                 <div class="student-profile-heading">
+
                     <div>
                         <h4>{{ $student->full_name }}</h4>
+
                         <p>
                             <i class="bi bi-person-badge me-1"></i>
                             Student ID: {{ $student->student_id }}
@@ -91,9 +109,11 @@
                     <span class="badge bg-{{ $statusClass }} student-status-badge">
                         {{ ucfirst($student->enrollment_status ?? 'Not specified') }}
                     </span>
+
                 </div>
 
                 <div class="student-profile-meta">
+
                     <span>
                         <i class="bi bi-mortarboard"></i>
                         {{ $student->course ?? 'Course not specified' }}
@@ -108,27 +128,34 @@
                         <i class="bi bi-people"></i>
                         {{ $student->section ?? 'Section not specified' }}
                     </span>
+
                 </div>
+
             </div>
 
         </div>
+
     </div>
 
-    {{-- Information Sections --}}
+    {{-- INFORMATION SECTIONS --}}
     <div class="row g-4">
 
-        {{-- Student Information --}}
+        {{-- STUDENT INFORMATION --}}
         <div class="col-lg-6">
+
             <div class="student-detail-card h-100">
 
                 <div class="student-section-header">
-                    <div class="student-section-icon orange">
+
+                    <div class="student-section-icon">
                         <i class="bi bi-person-lines-fill"></i>
                     </div>
+
                     <div>
                         <h6>Student Information</h6>
                         <p>Personal and academic details</p>
                     </div>
+
                 </div>
 
                 <div class="student-section-body">
@@ -188,15 +215,19 @@
                     </div>
 
                 </div>
+
             </div>
+
         </div>
 
-        {{-- Assigned Guardians --}}
+        {{-- ASSIGNED GUARDIANS --}}
         <div class="col-lg-6">
+
             <div class="student-detail-card h-100">
 
                 <div class="student-section-header">
-                    <div class="student-section-icon green">
+
+                    <div class="student-section-icon">
                         <i class="bi bi-people"></i>
                     </div>
 
@@ -208,24 +239,29 @@
                     <span class="student-count">
                         {{ $student->guardians->count() }} assigned
                     </span>
+
                 </div>
 
                 <div class="student-section-body">
 
                     @forelse($student->guardians as $guardian)
+
                         <div class="student-related-item">
 
-                            <div class="student-related-icon green">
+                            <div class="student-related-icon">
                                 <i class="bi bi-person-heart"></i>
                             </div>
 
                             <div class="student-related-content">
+
                                 <div class="student-related-title">
+
                                     <strong>{{ $guardian->full_name }}</strong>
 
                                     @if($guardian->pivot->is_primary)
                                         <span class="badge bg-success">Primary</span>
                                     @endif
+
                                 </div>
 
                                 <p>
@@ -233,34 +269,44 @@
                                     <span class="mx-1">·</span>
                                     {{ $guardian->contact_number ?? 'No contact number' }}
                                 </p>
+
                             </div>
 
                         </div>
+
                     @empty
+
                         <div class="student-empty-state">
                             <i class="bi bi-people"></i>
                             <p>No guardian has been assigned.</p>
                         </div>
+
                     @endforelse
 
                     <div class="student-section-action">
+
                         <a href="{{ route('guardians.create') }}"
                            class="student-outline-button">
                             <i class="bi bi-plus-lg"></i>
                             Add Guardian
                         </a>
+
                     </div>
 
                 </div>
+
             </div>
+
         </div>
 
-        {{-- RFID Cards --}}
+        {{-- RFID CARDS --}}
         <div class="col-lg-6">
+
             <div class="student-detail-card h-100">
 
                 <div class="student-section-header">
-                    <div class="student-section-icon orange">
+
+                    <div class="student-section-icon">
                         <i class="bi bi-credit-card-2-front"></i>
                     </div>
 
@@ -272,22 +318,27 @@
                     <span class="student-count">
                         {{ $student->rfidCards->count() }} registered
                     </span>
+
                 </div>
 
                 <div class="student-section-body">
 
                     @forelse($student->rfidCards as $card)
+
                         <div class="student-related-item">
 
-                            <div class="student-related-icon orange">
+                            <div class="student-related-icon">
                                 <i class="bi bi-upc-scan"></i>
                             </div>
 
                             <div class="student-related-content">
+
                                 <strong class="student-rfid-uid">
                                     {{ $card->uid }}
                                 </strong>
+
                                 <p>RFID Card UID</p>
+
                             </div>
 
                             <span class="badge {{ $card->status === 'active' ? 'bg-success' : 'bg-secondary' }}">
@@ -295,31 +346,40 @@
                             </span>
 
                         </div>
+
                     @empty
+
                         <div class="student-empty-state">
                             <i class="bi bi-credit-card"></i>
                             <p>No RFID card registered.</p>
                         </div>
+
                     @endforelse
 
                     <div class="student-section-action">
+
                         <a href="{{ route('rfid.create', ['student_id' => $student->id]) }}"
                            class="student-outline-button">
                             <i class="bi bi-plus-lg"></i>
                             Register RFID Card
                         </a>
+
                     </div>
 
                 </div>
+
             </div>
+
         </div>
 
-        {{-- Recent Attendance --}}
+        {{-- RECENT ATTENDANCE --}}
         <div class="col-lg-6">
+
             <div class="student-detail-card h-100">
 
                 <div class="student-section-header">
-                    <div class="student-section-icon gray">
+
+                    <div class="student-section-icon">
                         <i class="bi bi-calendar-check"></i>
                     </div>
 
@@ -331,25 +391,30 @@
                     <span class="student-count">
                         {{ $student->attendance->count() }} records
                     </span>
+
                 </div>
 
                 <div class="student-section-body">
 
                     @forelse($student->attendance as $record)
+
                         <div class="student-related-item">
 
-                            <div class="student-related-icon gray">
+                            <div class="student-related-icon">
                                 <i class="bi bi-calendar-event"></i>
                             </div>
 
                             <div class="student-related-content">
+
                                 <strong>
                                     {{ $record->attendance_date?->format('M d, Y') ?? '—' }}
                                 </strong>
+
                                 <p>
                                     Time In:
                                     {{ $record->time_in ?? '—' }}
                                 </p>
+
                             </div>
 
                             @php
@@ -370,15 +435,20 @@
                             </span>
 
                         </div>
+
                     @empty
+
                         <div class="student-empty-state">
                             <i class="bi bi-calendar-x"></i>
                             <p>No attendance records available.</p>
                         </div>
+
                     @endforelse
 
                 </div>
+
             </div>
+
         </div>
 
     </div>
@@ -392,29 +462,7 @@
         color: var(--bs-body-color);
     }
 
-    .student-breadcrumb {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 20px;
-        font-size: 12px;
-        color: #999;
-    }
-
-    .student-breadcrumb a {
-        color: #e87924;
-        text-decoration: none;
-        font-weight: 600;
-    }
-
-    .student-breadcrumb a:hover {
-        color: #d96b18;
-    }
-
-    .student-breadcrumb i {
-        font-size: 10px;
-    }
-
+    /* PAGE HEADER */
     .student-details-hero {
         position: relative;
         overflow: hidden;
@@ -423,7 +471,7 @@
         align-items: center;
         gap: 20px;
         padding: 28px;
-        margin-bottom: 22px;
+        margin-bottom: 17px;
         border-radius: 20px;
         color: #fff;
         background: linear-gradient(120deg, #172033, #263b59);
@@ -449,16 +497,20 @@
         z-index: 1;
     }
 
+    /* STANDALONE ORANGE HERO ICON */
     .student-hero-icon {
-        width: 58px;
-        height: 58px;
-        flex-shrink: 0;
-        border-radius: 17px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(255,255,255,.13);
-        font-size: 25px;
+        background: transparent;
+        color: #f4a259;
+        font-size: 30px;
+        flex-shrink: 0;
     }
 
     .student-details-hero h3 {
@@ -474,6 +526,7 @@
         line-height: 1.6;
     }
 
+    /* EDIT BUTTON */
     .student-hero-button {
         position: relative;
         z-index: 1;
@@ -499,6 +552,40 @@
         transform: translateY(-1px);
     }
 
+    /* BREADCRUMB OUTSIDE HEADER */
+    .student-breadcrumb {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 0 0 22px;
+        font-size: 12px;
+        color: var(--bs-secondary-color, #999);
+    }
+
+    .student-breadcrumb a {
+        display: inline-flex;
+        align-items: center;
+        color: #e87924;
+        text-decoration: none;
+        font-weight: 600;
+        transition: .2s ease;
+    }
+
+    .student-breadcrumb a:hover {
+        color: #d96b18;
+    }
+
+    .student-breadcrumb i {
+        font-size: 10px;
+    }
+
+    .student-breadcrumb span {
+        color: var(--bs-body-color);
+        font-weight: 600;
+    }
+
+    /* DETAIL CARDS */
     .student-detail-card {
         background: var(--bs-body-bg, #fff);
         border: 1px solid #ececec;
@@ -508,6 +595,7 @@
         box-shadow: 0 3px 14px rgba(0,0,0,.035);
     }
 
+    /* STUDENT PROFILE */
     .student-profile-body {
         display: flex;
         align-items: center;
@@ -567,6 +655,10 @@
         margin: 0;
     }
 
+    .student-profile-heading p i {
+        color: #e87924;
+    }
+
     .student-status-badge {
         font-size: 11px;
         padding: 7px 10px;
@@ -593,6 +685,7 @@
         color: #e87924;
     }
 
+    /* SECTION HEADERS */
     .student-section-header {
         display: flex;
         align-items: center;
@@ -601,33 +694,20 @@
         border-bottom: 1px solid #eee;
     }
 
+    /* STANDALONE ORANGE SECTION ICONS */
     .student-section-icon {
-        width: 42px;
-        height: 42px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         flex-shrink: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 12px;
-        font-size: 19px;
-    }
-
-    .student-section-icon.orange,
-    .student-related-icon.orange {
-        background: rgba(232,121,36,.10);
+        background: transparent;
         color: #e87924;
-    }
-
-    .student-section-icon.green,
-    .student-related-icon.green {
-        background: rgba(25,135,84,.10);
-        color: #198754;
-    }
-
-    .student-section-icon.gray,
-    .student-related-icon.gray {
-        background: rgba(108,117,125,.10);
-        color: #6c757d;
+        font-size: 24px;
     }
 
     .student-section-header h6 {
@@ -657,6 +737,7 @@
         padding: 20px;
     }
 
+    /* STUDENT INFORMATION ROWS */
     .student-info-row {
         display: flex;
         justify-content: space-between;
@@ -688,6 +769,7 @@
         overflow-wrap: anywhere;
     }
 
+    /* RELATED ITEMS */
     .student-related-item {
         display: flex;
         align-items: center;
@@ -700,6 +782,7 @@
         padding-top: 0;
     }
 
+    /* STANDALONE ORANGE RELATED ICONS */
     .student-related-icon {
         width: 39px;
         height: 39px;
@@ -707,8 +790,12 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 11px;
-        font-size: 17px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #e87924;
+        font-size: 21px;
     }
 
     .student-related-content {
@@ -746,6 +833,7 @@
         letter-spacing: .4px;
     }
 
+    /* EMPTY STATE */
     .student-empty-state {
         padding: 25px 10px;
         text-align: center;
@@ -756,7 +844,7 @@
         font-size: 28px;
         display: block;
         margin-bottom: 9px;
-        color: #c5c5c5;
+        color: #e87924;
     }
 
     .student-empty-state p {
@@ -764,6 +852,7 @@
         margin: 0;
     }
 
+    /* SECTION ACTIONS */
     .student-section-action {
         padding-top: 16px;
     }
@@ -778,7 +867,7 @@
         border: 1px solid #e87924;
         border-radius: 9px;
         color: #e87924;
-        background: #fff;
+        background: var(--bs-body-bg, #fff);
         text-decoration: none;
         font-size: 12px;
         font-weight: 600;
@@ -791,7 +880,9 @@
         border-color: #d96b18;
     }
 
+    /* RESPONSIVE */
     @media (max-width: 767px) {
+
         .student-details-hero {
             align-items: flex-start;
             flex-direction: column;
@@ -830,6 +921,7 @@
     }
 
     @media (max-width: 400px) {
+
         .student-profile-body {
             flex-direction: column;
         }
@@ -847,6 +939,15 @@
         .student-info-row strong {
             text-align: left;
         }
+
+        .student-section-header {
+            flex-wrap: wrap;
+        }
+
+        .student-count {
+            margin-left: auto;
+        }
+
     }
 </style>
 

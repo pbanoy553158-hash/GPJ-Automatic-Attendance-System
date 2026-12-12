@@ -165,7 +165,7 @@
             </div>
 
             <div>
-                <h5>Attendance</h5>
+                <h5>{{ $schoolName ?: 'Attendance' }}</h5>
                 <span>Monitoring System</span>
             </div>
 
@@ -238,22 +238,16 @@
             {{-- SYSTEM --}}
             <div class="sidebar-section-label">SYSTEM</div>
 
-            <a href="{{ route('modules.placeholder', ['module' => 'reports']) }}"
-               class="sidebar-link {{ request()->is('modules/reports') ? 'active' : '' }}">
+            <a href="{{ route('reports.index') }}"
+               class="sidebar-link {{ request()->routeIs('reports.*') ? 'active' : '' }}">
                 <i class="bi bi-bar-chart"></i>
                 <span>Reports and Analytics</span>
             </a>
 
-            <a href="{{ route('modules.placeholder', ['module' => 'sms']) }}"
-               class="sidebar-link {{ request()->is('modules/sms') ? 'active' : '' }}">
+            <a href="{{ route('sms.index') }}"
+               class="sidebar-link {{ request()->routeIs('sms.*') ? 'active' : '' }}">
                 <i class="bi bi-chat-dots"></i>
                 <span>SMS Notifications</span>
-            </a>
-
-            <a href="{{ route('modules.placeholder', ['module' => 'devices']) }}"
-               class="sidebar-link {{ request()->is('modules/devices') ? 'active' : '' }}">
-                <i class="bi bi-cpu"></i>
-                <span>Device Management</span>
             </a>
 
             {{-- ADMINISTRATION --}}
@@ -261,14 +255,20 @@
 
                 <div class="sidebar-section-label">ADMINISTRATION</div>
 
-                <a href="{{ route('modules.placeholder', ['module' => 'users']) }}"
-                   class="sidebar-link {{ request()->is('modules/users') ? 'active' : '' }}">
+                <a href="{{ route('admin.devices.index') }}"
+                   class="sidebar-link {{ request()->routeIs('admin.devices.*') ? 'active' : '' }}">
+                    <i class="bi bi-cpu"></i>
+                    <span>Device Management</span>
+                </a>
+
+                <a href="{{ route('admin.users.index') }}"
+                   class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
                     <i class="bi bi-person-gear"></i>
                     <span>User Management</span>
                 </a>
 
-                <a href="{{ route('modules.placeholder', ['module' => 'settings']) }}"
-                   class="sidebar-link {{ request()->is('modules/settings') ? 'active' : '' }}">
+                <a href="{{ route('admin.settings.index') }}"
+                   class="sidebar-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}">
                     <i class="bi bi-gear"></i>
                     <span>System Settings</span>
                 </a>

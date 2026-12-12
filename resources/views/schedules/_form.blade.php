@@ -2,9 +2,60 @@
 @php
     /*
     |--------------------------------------------------------------------------
-    | Selected Values
+    | Schedule Form Data
     |--------------------------------------------------------------------------
     */
+
+    $programCourses = $programCourses ?? config('um_programs', []);
+
+    $programOptions = collect(
+        $programOptions ?? array_keys($programCourses)
+    );
+
+    $normalizeProgram = static function ($program): string {
+        $normalized = mb_strtolower(trim((string) $program));
+        $normalized = preg_replace(
+            '/^bachelor of science in\s+/u',
+            'bs ',
+            $normalized
+        ) ?? $normalized;
+        $normalized = preg_replace(
+            '/^bachelor of arts in\s+/u',
+            'ba ',
+            $normalized
+        ) ?? $normalized;
+        $normalized = preg_replace(
+            '/^(bs|ba) in\s+/u',
+            '$1 ',
+            $normalized
+        ) ?? $normalized;
+
+        return trim(preg_replace('/\s+/u', ' ', $normalized) ?? $normalized);
+    };
+
+    $selectedProgram = old('program', $schedule->program ?? '');
+
+    foreach (array_keys($programCourses) as $configuredProgram) {
+        if ($normalizeProgram($configuredProgram) === $normalizeProgram($selectedProgram)) {
+            $selectedProgram = $configuredProgram;
+
+            break;
+        }
+    }
+
+    $selectedCourse = old('course', $schedule->course ?? '');
+    $selectedYear = old('year_level', $schedule->year_level ?? '');
+
+    $selectedClassroom = old('classroom', $schedule->classroom ?? '');
+    $selectedClassEndMonth = old('class_end_month', $schedule->class_end_month ?? '');
+    $defaultAcademicYear = isset($schedule) && $schedule->exists
+        ? ($schedule->academic_year ?? '')
+        : ($defaultAcademicYear ?? '');
+    $defaultSemester = isset($schedule) && $schedule->exists
+        ? ($schedule->semester ?? '')
+        : ($defaultSemester ?? '');
+    $selectedAcademicYear = old('academic_year', $defaultAcademicYear);
+    $selectedSemester = old('semester', $defaultSemester);
 
     $selectedDays = old(
         'school_days',
@@ -18,16 +69,14 @@
     $selectedDays = is_array($selectedDays) ? $selectedDays : [];
 
     $days = [
-        'Monday', 'Tuesday', 'Wednesday', 'Thursday',
-        'Friday', 'Saturday', 'Sunday',
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
     ];
-
-    $selectedCourse = old('course', $schedule->course ?? '');
-    $selectedYear = old('year_level', $schedule->year_level ?? '');
-    $selectedClassroom = old('classroom', $schedule->classroom ?? '');
-    $selectedClassEndMonth = old('class_end_month', $schedule->class_end_month ?? '');
-    $selectedAcademicYear = old('academic_year', $schedule->academic_year ?? '');
-    $selectedSemester = old('semester', $schedule->semester ?? '');
 
     $selectedStudentIds = collect(old(
         'student_ids',
@@ -38,20 +87,164 @@
 
     /*
     |--------------------------------------------------------------------------
-    | Dropdown Collections
+    | Load Active Students
+    |--------------------------------------------------------------------------
+    |
+    | The controller normally passes the active students.
+    | The fallback loads them if the collection is empty.
+    |
+    | Soft-deleted students are automatically excluded.
+    */
+
+    $students = collect($students ?? []);
+
+    if ($students->isEmpty()) {
+        $students = \App\Models\Student::query()
+            ->whereRaw(
+                'LOWER(TRIM(enrollment_status)) = ?',
+                ['active']
+            )
+            ->orderBy('program')
+            ->orderBy('year_level')
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Registered Student Year Levels By Program
+    |--------------------------------------------------------------------------
+    |
+    | This makes registered student year levels available even when
+    | they are not listed in the program curriculum configuration.
+    |
+    */
+
+    $studentYearLevelsByProgram = $students
+        ->filter(function ($student) {
+            return trim((string) ($student->program ?? '')) !== ''
+                && trim((string) ($student->year_level ?? '')) !== '';
+        })
+        ->groupBy(function ($student) use ($normalizeProgram) {
+            return $normalizeProgram($student->program);
+        })
+        ->map(function ($programStudents) {
+            return $programStudents
+                ->pluck('year_level')
+                ->map(fn ($year) => trim((string) $year))
+                ->filter()
+                ->unique(fn ($year) => mb_strtolower($year))
+                ->sort()
+                ->values()
+                ->all();
+        })
+        ->all();
+
+    /*
+    |--------------------------------------------------------------------------
+    | Program -> Year Level -> Subject
+    |--------------------------------------------------------------------------
+    |
+    | Year levels come from BOTH:
+    | 1. Program configuration.
+    | 2. Active registered students.
+    |
+    | Subjects still come from the program configuration.
+    |
+    */
+
+    $selectedProgramConfig = $programCourses[$selectedProgram] ?? [];
+
+    $programSubjects = $selectedProgramConfig['subjects'] ?? [];
+
+    $configuredYearLevels = collect(array_keys($programSubjects));
+
+    $registeredYearLevels = collect(
+        $studentYearLevelsByProgram[
+            $normalizeProgram($selectedProgram)
+        ] ?? []
+    );
+
+    $yearLevelOptions = $configuredYearLevels
+        ->merge($registeredYearLevels)
+        ->filter(fn ($year) => trim((string) $year) !== '')
+        ->unique(fn ($year) => mb_strtolower(trim((string) $year)))
+        ->values();
+
+    if (
+        $selectedYear !== '' &&
+        !$yearLevelOptions->contains(
+            fn ($year) => mb_strtolower((string) $year)
+                === mb_strtolower((string) $selectedYear)
+        )
+    ) {
+        $yearLevelOptions->push($selectedYear);
+    }
+
+    $courseOptions = collect(
+        $programSubjects[$selectedYear] ?? []
+    )
+        ->filter(fn ($subject) => is_string($subject) && trim($subject) !== '')
+        ->map(fn ($subject) => trim($subject))
+        ->unique()
+        ->values();
+
+    if (
+        $selectedCourse !== '' &&
+        !$courseOptions->contains($selectedCourse)
+    ) {
+        $courseOptions->push($selectedCourse);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Classroom Options
     |--------------------------------------------------------------------------
     */
 
-    $courseOptions = collect($courseOptions ?? []);
-    $yearLevelOptions = collect($yearLevelOptions ?? []);
-    $classroomOptions = collect(['201', '202', '203', '204', '205']);
-
-    $classEndMonthOptions = collect([
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December',
+    $classroomOptions = collect([
+        '201',
+        '202',
+        '203',
+        '204',
+        '205',
     ]);
 
-    $students = collect($students ?? []);
+    if (
+        $selectedClassroom !== '' &&
+        !$classroomOptions->contains($selectedClassroom)
+    ) {
+        $classroomOptions->push($selectedClassroom);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Class End Month Options
+    |--------------------------------------------------------------------------
+    */
+
+    $classEndMonthOptions = collect([
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
+    ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Academic Year And Semester
+    |--------------------------------------------------------------------------
+    */
+
     $academicYearOptions = collect($academicYearOptions ?? []);
 
     $semesterOptions = collect($semesterOptions ?? [
@@ -60,34 +253,27 @@
         'Summer',
     ]);
 
-    if ($selectedCourse !== '' && !$courseOptions->contains($selectedCourse)) {
-        $courseOptions->push($selectedCourse);
-    }
-
-    if ($selectedYear !== '' && !$yearLevelOptions->contains($selectedYear)) {
-        $yearLevelOptions->push($selectedYear);
-    }
-
-    if ($selectedAcademicYear !== '' && !$academicYearOptions->contains($selectedAcademicYear)) {
+    if (
+        $selectedAcademicYear !== '' &&
+        !$academicYearOptions->contains($selectedAcademicYear)
+    ) {
         $academicYearOptions->push($selectedAcademicYear);
     }
 
-    if ($selectedSemester !== '' && !$semesterOptions->contains($selectedSemester)) {
+    if (
+        $selectedSemester !== '' &&
+        !$semesterOptions->contains($selectedSemester)
+    ) {
         $semesterOptions->push($selectedSemester);
     }
 
-    $courseOptions = $courseOptions->sort()->values();
-    $yearLevelOptions = $yearLevelOptions->sort()->values();
-    $academicYearOptions = $academicYearOptions->sort()->values();
-    $semesterOptions = $semesterOptions->values();
-
-    $editing = isset($schedule) && $schedule->exists;
-
     /*
     |--------------------------------------------------------------------------
-    | Time Formatter
+    | Form State
     |--------------------------------------------------------------------------
     */
+
+    $editing = isset($schedule) && $schedule->exists;
 
     $formatTime = function ($value, $default) {
         return empty($value) ? $default : substr((string) $value, 0, 5);
@@ -100,8 +286,6 @@
         margin: 0 auto;
         color: var(--bs-body-color);
     }
-
-    /* PAGE HEADER */
 
     .schedule-hero {
         position: relative;
@@ -125,17 +309,18 @@
         pointer-events: none;
     }
 
-    .schedule-hero-icon {
-        width: auto;
-        height: auto;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
+    .schedule-hero-icon,
+    .schedule-section-icon {
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
         background: transparent;
+        color: #e87924;
+        font-size: 25px;
+    }
+
+    .schedule-hero-icon {
         color: #f4a259;
         font-size: 30px;
     }
@@ -166,8 +351,6 @@
         text-decoration: underline;
     }
 
-    /* GENERAL CARDS */
-
     .schedule-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
@@ -183,21 +366,6 @@
         display: flex;
         align-items: center;
         gap: 13px;
-    }
-
-    .schedule-section-icon {
-        width: auto;
-        height: auto;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        background: transparent;
-        color: #e87924;
-        font-size: 25px;
     }
 
     .schedule-card-title {
@@ -239,6 +407,13 @@
         box-shadow: 0 0 0 3px rgba(232,121,36,.12);
     }
 
+    .schedule-page .form-control:disabled,
+    .schedule-page .form-select:disabled {
+        background-color: var(--bs-tertiary-bg);
+        cursor: not-allowed;
+        opacity: .8;
+    }
+
     .schedule-page .form-control::placeholder {
         color: #9aa0a6;
         font-size: 14px;
@@ -249,6 +424,150 @@
         font-size: 13px;
         margin-top: 6px;
         line-height: 1.5;
+    }
+
+    /* SEARCHABLE PROGRAM DROPDOWN */
+
+    .program-dropdown {
+        position: relative;
+    }
+
+    .program-dropdown-toggle {
+        width: 100%;
+        height: 44px;
+        min-height: 44px;
+        padding: 0 13px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border: 1px solid #dedede;
+        border-radius: 9px;
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        text-align: left;
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    .program-dropdown-toggle:hover {
+        border-color: #e87924;
+    }
+
+    .program-dropdown-toggle:focus {
+        outline: none;
+        border-color: #e87924;
+        box-shadow: 0 0 0 3px rgba(232,121,36,.12);
+    }
+
+    .program-dropdown-toggle .program-placeholder {
+        color: #9aa0a6;
+    }
+
+    .program-dropdown-toggle .program-toggle-icon {
+        color: #888;
+        flex-shrink: 0;
+        transition: transform .18s ease;
+    }
+
+    .program-dropdown.open .program-toggle-icon {
+        transform: rotate(180deg);
+    }
+
+    .program-dropdown-menu {
+        display: none;
+        position: absolute;
+        z-index: 1050;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        padding: 9px;
+        background: var(--bs-body-bg);
+        border: 1px solid #e3e3e3;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.12);
+    }
+
+    .program-dropdown.open .program-dropdown-menu {
+        display: block;
+    }
+
+    .program-dropdown-search-wrap {
+        position: relative;
+        margin-bottom: 8px;
+    }
+
+    .program-dropdown-search-wrap i {
+        position: absolute;
+        top: 50%;
+        left: 12px;
+        transform: translateY(-50%);
+        color: #888;
+        pointer-events: none;
+    }
+
+    .program-dropdown-search {
+        width: 100%;
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 12px 0 36px;
+        border: 1px solid #dedede;
+        border-radius: 8px;
+        font-size: 13px;
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+    }
+
+    .program-dropdown-options {
+        max-height: 230px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .program-dropdown-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 40px;
+        padding: 9px 11px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--bs-body-color);
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .program-dropdown-option:hover,
+    .program-dropdown-option.active {
+        background: rgba(232,121,36,.09);
+        color: #c96316;
+    }
+
+    .program-dropdown-option.selected {
+        background: rgba(232,121,36,.12);
+        color: #c96316;
+        font-weight: 700;
+    }
+
+    .program-dropdown-option i {
+        color: #e87924;
+        flex-shrink: 0;
+    }
+
+    .program-dropdown-empty {
+        display: none;
+        padding: 15px 10px;
+        color: #888;
+        font-size: 13px;
+        text-align: center;
+    }
+
+    .program-dropdown-empty.show {
+        display: block;
     }
 
     /* STUDENT ASSIGNMENT */
@@ -428,34 +747,35 @@
         gap: 12px;
     }
 
-    /* STUDENT CARD */
-
     .student-option {
         min-width: 0;
-        min-height: 104px;
         position: relative;
         display: flex;
         align-items: center;
-        gap: 14px;
-        padding: 14px;
-        border: 1.5px solid #e4e6ea;
-        border-radius: 12px;
+        gap: 15px;
+        width: 100%;
+        min-height: 112px;
+        padding: 16px;
+        border: 1px solid #e8e8e8;
+        border-radius: 15px;
         cursor: pointer;
-        transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+        transition: border-color .2s ease, background .2s ease, box-shadow .2s ease, transform .2s ease;
         background: var(--bs-body-bg);
+        overflow: hidden;
         margin: 0;
     }
 
     .student-option:hover {
-        border-color: #e87924;
+        border-color: #e9a16d;
         background: #fffaf5;
-        box-shadow: 0 3px 10px rgba(232,121,36,.08);
+        box-shadow: 0 5px 16px rgba(232,121,36,.08);
+        transform: translateY(-2px);
     }
 
     .student-option.selected {
         border-color: #e87924;
-        background: rgba(232,121,36,.08);
-        box-shadow: 0 0 0 2px rgba(232,121,36,.16);
+        background: rgba(232,121,36,.055);
+        box-shadow: 0 0 0 2px rgba(232,121,36,.09);
     }
 
     .student-option.hidden {
@@ -469,51 +789,54 @@
     }
 
     .student-option-check {
-        width: 22px;
-        height: 22px;
-        border: 2px solid #b8bec7;
-        border-radius: 6px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        color: #fff;
-        font-size: 14px;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid #dedede;
         background: #fff;
-        transition: .15s ease;
+        color: transparent;
+        font-size: 14px;
+        transition: .2s ease;
+        margin-left: auto;
+        order: 3;
     }
 
     .student-option.selected .student-option-check {
-        border-color: #e87924;
         background: #e87924;
+        border-color: #e87924;
+        color: #fff;
     }
 
     .student-avatar {
-        width: 60px;
-        height: 60px;
-        border-radius: 14px;
+        position: relative;
+        width: 68px;
+        height: 68px;
+        min-width: 68px;
+        border-radius: 15px;
+        overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
-        overflow: hidden;
-        flex-shrink: 0;
-        background: rgba(232,121,36,.12);
+        background: rgba(232,121,36,.09);
+        border: 1px solid rgba(232,121,36,.16);
         color: #d96b18;
-        font-size: 15px;
-        font-weight: 800;
-        border: 1px solid rgba(232,121,36,.2);
-        transition: border-color .16s ease;
-    }
-
-    .student-option.selected .student-avatar {
-        border-color: #e87924;
+        font-size: 21px;
+        font-weight: 750;
+        letter-spacing: -.5px;
+        order: 1;
     }
 
     .student-avatar-image {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
-        display: block;
         object-fit: cover;
+        object-position: center;
     }
 
     .student-avatar-fallback {
@@ -526,52 +849,44 @@
 
     .student-option-details {
         min-width: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
         flex: 1;
+        padding-right: 4px;
+        order: 2;
     }
 
     .student-option-name {
+        display: block;
         max-width: 100%;
         color: var(--bs-body-color);
-        font-size: 14px;
-        line-height: 1.4;
+        font-size: 15px;
         font-weight: 750;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        line-height: 1.35;
+        margin-bottom: 7px;
+        overflow-wrap: anywhere;
     }
 
     .student-option-program {
+        display: block;
         max-width: 100%;
-        color: #609878;
-        font-size: 11px;
-        line-height: 1.35;
-        font-weight: 500;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .student-option-selected {
-        display: none;
-        color: #39845a;
-        background: #e5f4e9;
-        border: 1px solid #c5e5ce;
-        border-radius: 20px;
-        padding: 5px 10px;
+        color: #d9792d;
         font-size: 12px;
+        line-height: 1.4;
         font-weight: 600;
-        white-space: nowrap;
-        flex-shrink: 0;
+        margin-bottom: 4px;
+        overflow-wrap: anywhere;
     }
 
-    .student-option.selected .student-option-selected {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
+    .student-option-year,
+    .student-option-id {
+        display: block;
+        color: #999;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.4;
+    }
+
+    .student-option-id {
+        margin-top: 4px;
     }
 
     .student-empty-state {
@@ -600,8 +915,6 @@
     .student-empty-state span {
         font-size: 13px;
     }
-
-    /* SELECTED STUDENTS */
 
     .selected-students-section {
         border-top: 1px solid #eeeeee;
@@ -792,7 +1105,7 @@
         flex-shrink: 0;
     }
 
-    /* SCHEDULE STATUS & FORM ACTIONS */
+    /* STATUS AND ACTIONS */
 
     .schedule-status-option {
         display: flex;
@@ -862,8 +1175,6 @@
         border-color: #d96b18;
     }
 
-    /* RESPONSIVE */
-
     @media (max-width: 767px) {
         .schedule-hero {
             padding: 21px;
@@ -875,6 +1186,18 @@
 
         .schedule-card-header {
             padding: 16px 18px;
+        }
+
+        .student-option {
+            min-height: 100px;
+            padding: 13px;
+            gap: 12px;
+        }
+
+        .student-avatar {
+            width: 60px;
+            height: 60px;
+            min-width: 60px;
         }
 
         .student-list-container {
@@ -911,33 +1234,23 @@
         }
     }
 
-    @media (max-width: 480px) {
-        .student-option {
-            gap: 10px;
-            padding: 11px;
-        }
-
+    @media (max-width: 400px) {
         .student-avatar {
             width: 54px;
             height: 54px;
+            min-width: 54px;
             border-radius: 12px;
         }
 
         .student-option-name {
-            font-size: 13px;
+            font-size: 14px;
         }
 
-        .student-option-program {
-            font-size: 11px;
+        .student-option-check {
+            width: 25px;
+            height: 25px;
         }
 
-        .student-option-selected {
-            padding: 4px 7px;
-            font-size: 10px;
-        }
-    }
-
-    @media (max-width: 400px) {
         .school-days-grid {
             grid-template-columns: 1fr;
         }
@@ -1018,7 +1331,7 @@
             <div>
                 <h6 class="schedule-card-title">Class Information</h6>
                 <p class="schedule-card-subtitle">
-                    Set the course, year level, classroom, semester, and students for this schedule.
+                    Set the degree program, subject, year level, classroom, semester, and assigned students.
                 </p>
             </div>
         </div>
@@ -1026,98 +1339,246 @@
         <div class="schedule-card-body">
             <div class="row g-4">
 
+                <input
+                    type="hidden"
+                    name="name"
+                    id="schedule_name"
+                    value="{{ $selectedCourse }}"
+                >
+
+                {{-- PROGRAM --}}
                 <div class="col-md-6">
-                    <label class="form-label">Schedule Name <span class="text-danger">*</span></label>
-                    <input
-                        type="text"
-                        name="name"
-                        class="form-control"
-                        value="{{ old('name', $schedule->name ?? '') }}"
-                        placeholder="e.g. BSIT 2A Morning"
-                        maxlength="255"
+                    <label class="form-label">
+                        Program <span class="text-danger">*</span>
+                    </label>
+
+                    <div class="program-dropdown" id="programDropdown">
+                        <input
+                            type="hidden"
+                            name="program"
+                            id="schedule_program"
+                            value="{{ $selectedProgram }}"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="program-dropdown-toggle"
+                            id="programDropdownToggle"
+                            aria-haspopup="listbox"
+                            aria-expanded="false"
+                        >
+                            <span
+                                id="programDropdownSelected"
+                                class="{{ $selectedProgram === '' ? 'program-placeholder' : '' }}"
+                            >
+                                {{ $selectedProgram !== '' ? $selectedProgram : 'Select degree program' }}
+                            </span>
+
+                            <i class="bi bi-chevron-down program-toggle-icon"></i>
+                        </button>
+
+                        <div class="program-dropdown-menu" id="programDropdownMenu">
+                            <div class="program-dropdown-search-wrap">
+                                <i class="bi bi-search"></i>
+
+                                <input
+                                    type="text"
+                                    id="programDropdownSearch"
+                                    class="program-dropdown-search"
+                                    placeholder="Type to search program..."
+                                    autocomplete="off"
+                                >
+                            </div>
+
+                            <div
+                                class="program-dropdown-options"
+                                id="programDropdownOptions"
+                                role="listbox"
+                            >
+                                @foreach($programOptions as $program)
+                                    <button
+                                        type="button"
+                                        class="program-dropdown-option {{ (string) $selectedProgram === (string) $program ? 'selected' : '' }}"
+                                        data-program-value="{{ $program }}"
+                                        role="option"
+                                        aria-selected="{{ (string) $selectedProgram === (string) $program ? 'true' : 'false' }}"
+                                    >
+                                        <span>{{ $program }}</span>
+
+                                        @if((string) $selectedProgram === (string) $program)
+                                            <i class="bi bi-check-lg"></i>
+                                        @endif
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            <div class="program-dropdown-empty" id="programDropdownEmpty">
+                                <i class="bi bi-search me-1"></i>
+                                No matching program found.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="schedule-hint">
+                        Choose a program or type in the search box to find it quickly.
+                    </div>
+
+                    @error('program')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                {{-- YEAR LEVEL --}}
+                <div class="col-md-6">
+                    <label class="form-label">
+                        Year Level <span class="text-danger">*</span>
+                    </label>
+
+                    <select
+                        name="year_level"
+                        id="schedule_year_level"
+                        class="form-select"
                         required
+                        {{ $selectedProgram === '' || $yearLevelOptions->isEmpty() ? 'disabled' : '' }}
                     >
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Course <span class="text-danger">*</span></label>
-                    <select name="course" id="schedule_course" class="form-select" required>
-                        <option value="">Select course</option>
-                        @forelse($courseOptions as $course)
-                            <option value="{{ $course }}" @selected((string) $selectedCourse === (string) $course)>
-                                {{ $course }}
-                            </option>
-                        @empty
-                            <option value="" disabled>No courses found. Register a student first.</option>
-                        @endforelse
-                    </select>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Year Level <span class="text-danger">*</span></label>
-                    <select name="year_level" id="schedule_year_level" class="form-select" required>
                         <option value="">Select year level</option>
-                        @forelse($yearLevelOptions as $year)
-                            <option value="{{ $year }}" @selected((string) $selectedYear === (string) $year)>
+
+                        @foreach($yearLevelOptions as $year)
+                            <option
+                                value="{{ $year }}"
+                                @selected((string) $selectedYear === (string) $year)
+                            >
                                 {{ $year }}
                             </option>
-                        @empty
-                            <option value="" disabled>No year levels found. Register a student first.</option>
-                        @endforelse
+                        @endforeach
                     </select>
 
-                    @if($yearLevelOptions->isEmpty())
-                        <div class="schedule-hint text-danger">
-                            No year levels are available in the registered student records.
-                        </div>
-                    @endif
+                    <div class="schedule-hint">
+                        Year levels include configured options and year levels of registered active students.
+                    </div>
+
+                    @error('year_level')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
                 </div>
 
+                {{-- COURSE / SUBJECT --}}
                 <div class="col-md-6">
-                    <label class="form-label">Classroom <span class="text-danger">*</span></label>
+                    <label class="form-label">
+                        Course / Subject <span class="text-danger">*</span>
+                    </label>
+
+                    <select
+                        name="course"
+                        id="schedule_course"
+                        class="form-select"
+                        required
+                        {{ $selectedProgram === '' || $selectedYear === '' || $courseOptions->isEmpty() ? 'disabled' : '' }}
+                    >
+                        <option value="">Select subject</option>
+
+                        @foreach($courseOptions as $course)
+                            <option
+                                value="{{ $course }}"
+                                @selected((string) $selectedCourse === (string) $course)
+                            >
+                                {{ $course }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <div class="schedule-hint">
+                        The selected subject will automatically become the schedule name.
+                    </div>
+
+                    @error('course')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                {{-- CLASSROOM --}}
+                <div class="col-md-6">
+                    <label class="form-label">
+                        Classroom <span class="text-danger">*</span>
+                    </label>
+
                     <select name="classroom" class="form-select" required>
                         <option value="">Select classroom</option>
+
                         @foreach($classroomOptions as $classroom)
-                            <option value="{{ $classroom }}" @selected((string) $selectedClassroom === (string) $classroom)>
+                            <option
+                                value="{{ $classroom }}"
+                                @selected((string) $selectedClassroom === (string) $classroom)
+                            >
                                 {{ $classroom }}
                             </option>
                         @endforeach
                     </select>
+
+                    @error('classroom')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
                 </div>
 
+                {{-- CLASS END MONTH --}}
                 <div class="col-md-6">
-                    <label class="form-label">Class End Month <span class="text-danger">*</span></label>
+                    <label class="form-label">
+                        Class End Month <span class="text-danger">*</span>
+                    </label>
+
                     <select name="class_end_month" class="form-select" required>
                         <option value="">Select ending month</option>
+
                         @foreach($classEndMonthOptions as $month)
-                            <option value="{{ $month }}" @selected((string) $selectedClassEndMonth === (string) $month)>
+                            <option
+                                value="{{ $month }}"
+                                @selected((string) $selectedClassEndMonth === (string) $month)
+                            >
                                 {{ $month }}
                             </option>
                         @endforeach
                     </select>
+
                     <div class="schedule-hint">
                         Month when this class schedule is expected to end.
                     </div>
+
+                    @error('class_end_month')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
                 </div>
 
+                {{-- ACADEMIC YEAR --}}
                 <div class="col-md-6">
                     <label class="form-label">Academic Year</label>
+
                     <select name="academic_year" class="form-select">
                         <option value="">Select academic year</option>
+
                         @foreach($academicYearOptions as $year)
-                            <option value="{{ $year }}" @selected((string) $selectedAcademicYear === (string) $year)>
+                            <option
+                                value="{{ $year }}"
+                                @selected((string) $selectedAcademicYear === (string) $year)
+                            >
                                 {{ $year }}
                             </option>
                         @endforeach
                     </select>
                 </div>
 
+                {{-- SEMESTER --}}
                 <div class="col-md-6">
                     <label class="form-label">Semester</label>
+
                     <select name="semester" class="form-select">
                         <option value="">Select semester</option>
+
                         @foreach($semesterOptions as $semester)
-                            <option value="{{ $semester }}" @selected((string) $selectedSemester === (string) $semester)>
+                            <option
+                                value="{{ $semester }}"
+                                @selected((string) $selectedSemester === (string) $semester)
+                            >
                                 {{ $semester }}
                             </option>
                         @endforeach
@@ -1137,7 +1598,7 @@
                                 <div>
                                     <h6 class="student-assignment-title">Student Assignment</h6>
                                     <p class="student-assignment-subtitle">
-                                        Assign multiple students to this class schedule.
+                                        Students are filtered by their registered program and year level, not by subject.
                                     </p>
                                 </div>
                             </div>
@@ -1149,18 +1610,18 @@
                             </span>
                         </div>
 
-                        {{-- REMOVED: Student assignment explanatory information box --}}
-
                         <div class="student-toolbar">
                             <div class="student-search-wrapper">
                                 <i class="bi bi-search"></i>
+
                                 <input
                                     type="search"
                                     id="studentSearch"
                                     class="form-control student-search"
-                                    placeholder="Search by student name or student number..."
+                                    placeholder="Search by student name or ID number..."
                                     autocomplete="off"
                                 >
+
                                 <button
                                     type="button"
                                     id="clearStudentSearch"
@@ -1186,7 +1647,7 @@
 
                         <div class="student-filter-summary">
                             <div>
-                                <span class="student-filter-label">Showing eligible students:</span>
+                                <span class="student-filter-label">Eligible students:</span>
                                 <strong id="eligibleStudentCount">0</strong>
                             </div>
 
@@ -1197,6 +1658,7 @@
                         </div>
 
                         <div class="student-list-container" id="studentListContainer">
+
                             @forelse($students as $student)
                                 @php
                                     $studentName = trim((string) ($student->full_name ?? ''));
@@ -1215,12 +1677,9 @@
                                         ?? ''
                                     ));
 
-                                    $studentCourse = trim((string) ($student->course ?? ''));
-                                    $studentYear = trim((string) ($student->year_level ?? ''));
+                                    $studentProgram = trim((string) ($student->program ?? ''));
 
-                                    $courseYearLabel = collect([$studentCourse, $studentYear])
-                                        ->filter(fn ($part) => $part !== '')
-                                        ->implode(' · ');
+                                    $studentYear = trim((string) ($student->year_level ?? ''));
 
                                     $studentInitials = collect(explode(' ', $studentName))
                                         ->filter()
@@ -1231,28 +1690,29 @@
                                     $studentPhotoUrl = !empty($student->photo_path)
                                         ? \Illuminate\Support\Facades\Storage::disk('public')->url($student->photo_path)
                                         : null;
+
+                                    $isStudentSelected = in_array(
+                                        (string) $student->id,
+                                        $selectedStudentIds,
+                                        true
+                                    );
                                 @endphp
 
                                 <label
-                                    class="student-option"
+                                    class="student-option {{ $isStudentSelected ? 'selected' : '' }}"
                                     data-student-option
                                     data-student-name="{{ strtolower($studentName) }}"
                                     data-student-number="{{ strtolower($studentNumber) }}"
-                                    data-course="{{ strtolower($studentCourse) }}"
+                                    data-program="{{ $normalizeProgram($studentProgram) }}"
                                     data-year="{{ strtolower($studentYear) }}"
-                                    data-student-id="{{ $student->id }}"
                                 >
                                     <input
                                         type="checkbox"
                                         class="student-checkbox"
                                         name="student_ids[]"
                                         value="{{ $student->id }}"
-                                        @checked(in_array((string) $student->id, $selectedStudentIds, true))
+                                        @checked($isStudentSelected)
                                     >
-
-                                    <span class="student-option-check">
-                                        <i class="bi bi-check2"></i>
-                                    </span>
 
                                     <span class="student-avatar">
                                         @if($studentPhotoUrl)
@@ -1263,6 +1723,7 @@
                                                 loading="lazy"
                                                 onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
                                             >
+
                                             <span class="student-avatar-fallback" hidden>
                                                 {{ $studentInitials !== '' ? $studentInitials : 'ST' }}
                                             </span>
@@ -1279,27 +1740,36 @@
                                         </strong>
 
                                         <span class="student-option-program">
-                                            {{ $courseYearLabel !== '' ? $courseYearLabel : 'No course or year level assigned' }}
+                                            {{ $studentProgram !== '' ? $studentProgram : 'No program assigned' }}
+                                        </span>
+
+                                        <span class="student-option-year">
+                                            <i class="bi bi-bookmark me-1"></i>
+                                            {{ $studentYear !== '' ? $studentYear : 'No year level assigned' }}
+                                        </span>
+
+                                        <span class="student-option-id">
+                                            <i class="bi bi-person-badge me-1"></i>
+                                            ID: {{ $studentNumber !== '' ? $studentNumber : 'Not assigned' }}
                                         </span>
                                     </span>
 
-                                    <span class="student-option-selected">
-                                        <i class="bi bi-check-circle-fill"></i>
-                                        Selected
+                                    <span class="student-option-check" aria-hidden="true">
+                                        <i class="bi bi-check2"></i>
                                     </span>
                                 </label>
                             @empty
                                 <div class="student-empty-state">
                                     <i class="bi bi-people"></i>
                                     <strong>No students available</strong>
-                                    <span>Register students before assigning them to a schedule.</span>
+                                    <span>Register active students before assigning them to a schedule.</span>
                                 </div>
                             @endforelse
 
                             <div class="student-empty-state d-none" id="noMatchingStudents">
                                 <i class="bi bi-search"></i>
                                 <strong>No matching students found</strong>
-                                <span>Try changing the course, year level, or search keyword.</span>
+                                <span>Try changing the program, year level, or search keyword.</span>
                             </div>
                         </div>
 
@@ -1309,6 +1779,7 @@
                                     <i class="bi bi-person-check me-1" style="color:#4d9b69;"></i>
                                     Selected Students
                                 </strong>
+
                                 <span id="selectedStudentsLabel">No students selected</span>
                             </div>
 
@@ -1318,8 +1789,6 @@
                                 </span>
                             </div>
                         </div>
-
-                        {{-- REMOVED: Attendance roster explanatory hint --}}
 
                         @error('student_ids')
                             <div class="text-danger small mt-2 px-3 pb-2">{{ $message }}</div>
@@ -1348,8 +1817,12 @@
 
         <div class="schedule-card-body">
             <div class="row g-4">
+
                 <div class="col-md-6">
-                    <label class="form-label">School Start <span class="text-danger">*</span></label>
+                    <label class="form-label">
+                        School Start <span class="text-danger">*</span>
+                    </label>
+
                     <input
                         type="time"
                         name="school_start_time"
@@ -1358,11 +1831,15 @@
                         value="{{ old('school_start_time', $formatTime($schedule->school_start_time ?? null, '07:00')) }}"
                         required
                     >
+
                     <div class="schedule-hint">Official class starting time.</div>
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Attendance Start <span class="text-danger">*</span></label>
+                    <label class="form-label">
+                        Attendance Start <span class="text-danger">*</span>
+                    </label>
+
                     <input
                         type="time"
                         name="attendance_start_time"
@@ -1371,13 +1848,17 @@
                         value="{{ old('attendance_start_time', $formatTime($schedule->attendance_start_time ?? null, '07:00')) }}"
                         required
                     >
+
                     <div class="schedule-hint">
                         Automatically follows School Start when that value is changed. You can still adjust it manually.
                     </div>
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Late Threshold <span class="text-danger">*</span></label>
+                    <label class="form-label">
+                        Late Threshold <span class="text-danger">*</span>
+                    </label>
+
                     <input
                         type="time"
                         name="late_threshold"
@@ -1385,11 +1866,15 @@
                         value="{{ old('late_threshold', $formatTime($schedule->late_threshold ?? null, '07:30')) }}"
                         required
                     >
+
                     <div class="schedule-hint">Scans after this time are marked late.</div>
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Attendance Cutoff <span class="text-danger">*</span></label>
+                    <label class="form-label">
+                        Attendance Cutoff <span class="text-danger">*</span>
+                    </label>
+
                     <input
                         type="time"
                         name="attendance_cutoff"
@@ -1397,11 +1882,15 @@
                         value="{{ old('attendance_cutoff', $formatTime($schedule->attendance_cutoff ?? null, '08:00')) }}"
                         required
                     >
+
                     <div class="schedule-hint">Latest permitted time-in.</div>
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Time Out <span class="text-danger">*</span></label>
+                    <label class="form-label">
+                        Time Out <span class="text-danger">*</span>
+                    </label>
+
                     <input
                         type="time"
                         name="time_out_time"
@@ -1409,8 +1898,10 @@
                         value="{{ old('time_out_time', $formatTime($schedule->time_out_time ?? null, '16:30')) }}"
                         required
                     >
+
                     <div class="schedule-hint">Scheduled end of the class day.</div>
                 </div>
+
             </div>
         </div>
     </div>
@@ -1432,8 +1923,10 @@
 
         <div class="schedule-card-body">
             <div class="school-days-container">
+
                 <div class="school-days-heading">
                     <strong>Select School Days</strong>
+
                     <button type="button" id="clearDays" class="school-days-clear">
                         <i class="bi bi-x-circle"></i>
                         Clear all
@@ -1450,9 +1943,11 @@
                                 class="school-day-checkbox"
                                 @checked(in_array($day, $selectedDays))
                             >
+
                             <span class="school-day-check">
                                 <i class="bi bi-check2"></i>
                             </span>
+
                             <span class="school-day-name">{{ $day }}</span>
                         </label>
                     @endforeach
@@ -1472,7 +1967,7 @@
         </div>
     </div>
 
-    {{-- STATUS & FORM ACTIONS --}}
+    {{-- STATUS AND FORM ACTIONS --}}
     <div class="schedule-card">
         <div class="schedule-card-header">
             <div class="schedule-section-icon">
@@ -1502,6 +1997,7 @@
 
                 <span>
                     <strong class="d-block" style="font-size:14px;">Active Schedule</strong>
+
                     <span class="text-muted" style="font-size:13px;">
                         Only active schedules can be selected for attendance monitoring.
                     </span>
@@ -1530,12 +2026,363 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /*
     |--------------------------------------------------------------------------
+    | SEARCHABLE PROGRAM DROPDOWN
+    |--------------------------------------------------------------------------
+    */
+
+    const programCourseOptions = @json($programCourses);
+
+    /*
+     * Registered active student year levels grouped by program.
+     * Keys are normalized to lowercase in PHP.
+     */
+    const studentYearLevelsByProgram = @json($studentYearLevelsByProgram);
+
+    const programDropdown = document.getElementById('programDropdown');
+    const programToggle = document.getElementById('programDropdownToggle');
+    const programSearch = document.getElementById('programDropdownSearch');
+    const programHiddenInput = document.getElementById('schedule_program');
+    const programSelectedLabel = document.getElementById('programDropdownSelected');
+
+    const programOptionButtons = Array.from(
+        document.querySelectorAll('.program-dropdown-option')
+    );
+
+    function normalize(value) {
+        return String(value ?? '').trim().toLowerCase();
+    }
+
+    function normalizeProgram(value) {
+        return normalize(value)
+            .replace(/^bachelor of science in\s+/, 'bs ')
+            .replace(/^bachelor of arts in\s+/, 'ba ')
+            .replace(/^(bs|ba) in\s+/, '$1 ')
+            .replace(/\s+/g, ' ');
+    }
+
+    function openProgramDropdown() {
+        if (!programDropdown) return;
+
+        programDropdown.classList.add('open');
+        programToggle?.setAttribute('aria-expanded', 'true');
+
+        if (programSearch) {
+            programSearch.value = '';
+            filterProgramOptions('');
+            setTimeout(() => programSearch.focus(), 0);
+        }
+    }
+
+    function closeProgramDropdown() {
+        if (!programDropdown) return;
+
+        programDropdown.classList.remove('open');
+        programToggle?.setAttribute('aria-expanded', 'false');
+    }
+
+    function filterProgramOptions(searchTerm) {
+        const term = normalize(searchTerm);
+        let visibleCount = 0;
+
+        programOptionButtons.forEach(button => {
+            const text = normalize(button.dataset.programValue);
+            const matches = !term || text.includes(term);
+
+            button.hidden = !matches;
+
+            if (matches) {
+                visibleCount++;
+            }
+        });
+
+        document.getElementById('programDropdownEmpty')
+            ?.classList.toggle('show', visibleCount === 0);
+    }
+
+    function selectProgram(program, shouldReset = true) {
+        if (!programHiddenInput) return;
+
+        const previousProgram = programHiddenInput.value;
+
+        programHiddenInput.value = program;
+
+        if (programSelectedLabel) {
+            programSelectedLabel.textContent = program || 'Select degree program';
+            programSelectedLabel.classList.toggle('program-placeholder', !program);
+        }
+
+        programOptionButtons.forEach(button => {
+            const isSelected = button.dataset.programValue === program;
+
+            button.classList.toggle('selected', isSelected);
+            button.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+
+            button.querySelector('i')?.remove();
+
+            if (isSelected) {
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-check-lg';
+                button.appendChild(icon);
+            }
+        });
+
+        closeProgramDropdown();
+
+        if (previousProgram !== program && shouldReset) {
+            populateYearLevels(program, '');
+            populateCourses(program, '', '');
+
+            clearStudentSelections();
+            updateStudentSelection();
+        }
+    }
+
+    programToggle?.addEventListener('click', function () {
+        if (programDropdown?.classList.contains('open')) {
+            closeProgramDropdown();
+        } else {
+            openProgramDropdown();
+        }
+    });
+
+    programSearch?.addEventListener('input', function () {
+        filterProgramOptions(this.value);
+    });
+
+    programOptionButtons.forEach(button => {
+        button.addEventListener('click', function () {
+            selectProgram(this.dataset.programValue);
+        });
+    });
+
+    document.addEventListener('click', function (event) {
+        if (programDropdown && !programDropdown.contains(event.target)) {
+            closeProgramDropdown();
+        }
+    });
+
+    programDropdown?.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            closeProgramDropdown();
+            programToggle?.focus();
+        }
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | PROGRAM -> YEAR LEVEL -> SUBJECT
+    |--------------------------------------------------------------------------
+    */
+
+    const yearSelect = document.getElementById('schedule_year_level');
+    const courseSelect = document.getElementById('schedule_course');
+    const scheduleNameInput = document.getElementById('schedule_name');
+
+    const initialYear = @json($selectedYear);
+    const initialCourse = @json($selectedCourse);
+
+    /*
+     * Get configured subjects for a program.
+     */
+    function getProgramSubjects(program) {
+        const config = programCourseOptions[program] || {};
+
+        return config.subjects || {};
+    }
+
+    /*
+     * Get year levels from BOTH:
+     * 1. Program configuration.
+     * 2. Active registered students.
+     */
+    function getProgramYearLevels(program) {
+        if (!program) {
+            return [];
+        }
+
+        const subjects = getProgramSubjects(program);
+
+        const configuredYears = Object.keys(subjects);
+
+        const registeredYears =
+            studentYearLevelsByProgram[normalizeProgram(program)] || [];
+
+        const combinedYears = [
+            ...configuredYears,
+            ...registeredYears
+        ];
+
+        const uniqueYears = [];
+
+        const seen = new Set();
+
+        combinedYears.forEach(year => {
+            const value = String(year ?? '').trim();
+            const key = normalize(value);
+
+            if (value !== '' && !seen.has(key)) {
+                seen.add(key);
+                uniqueYears.push(value);
+            }
+        });
+
+        return uniqueYears;
+    }
+
+    function syncScheduleName() {
+        if (scheduleNameInput && courseSelect) {
+            scheduleNameInput.value = courseSelect.value || '';
+        }
+    }
+
+    /*
+     * Populate year levels using configured and registered years.
+     */
+    function populateYearLevels(program, selectedYear = '') {
+        if (!yearSelect) return;
+
+        const years = getProgramYearLevels(program);
+
+        yearSelect.replaceChildren();
+
+        const placeholder = document.createElement('option');
+
+        placeholder.value = '';
+        placeholder.textContent = program
+            ? (years.length ? 'Select year level' : 'No year levels available')
+            : 'Select a program first';
+
+        yearSelect.appendChild(placeholder);
+
+        years.forEach(year => {
+            const option = document.createElement('option');
+
+            option.value = year;
+            option.textContent = year;
+            option.selected = normalize(year) === normalize(selectedYear);
+
+            yearSelect.appendChild(option);
+        });
+
+        yearSelect.disabled = !program || years.length === 0;
+
+        if (
+            selectedYear &&
+            !years.some(year => normalize(year) === normalize(selectedYear))
+        ) {
+            yearSelect.value = '';
+        }
+    }
+
+    /*
+     * Subjects remain based on the selected program and year
+     * in config/um_programs.php.
+     *
+     * Registered student year levels do not automatically create
+     * subjects. They only make the year level selectable.
+     */
+    function populateCourses(program, year, selectedCourse = '') {
+        if (!courseSelect) return;
+
+        const subjects = getProgramSubjects(program);
+
+        const courses = Array.isArray(subjects[year])
+            ? subjects[year]
+            : [];
+
+        courseSelect.replaceChildren();
+
+        const placeholder = document.createElement('option');
+
+        placeholder.value = '';
+        placeholder.textContent = !program
+            ? 'Select a program first'
+            : !year
+                ? 'Select a year level first'
+                : courses.length
+                    ? 'Select subject'
+                    : 'No subjects configured for this year';
+
+        courseSelect.appendChild(placeholder);
+
+        courses.forEach(course => {
+            const option = document.createElement('option');
+
+            option.value = course;
+            option.textContent = course;
+            option.selected = String(course) === String(selectedCourse);
+
+            courseSelect.appendChild(option);
+        });
+
+        if (
+            selectedCourse &&
+            !courses.some(course => String(course) === String(selectedCourse))
+        ) {
+            const option = document.createElement('option');
+
+            option.value = selectedCourse;
+            option.textContent = selectedCourse;
+            option.selected = true;
+
+            courseSelect.appendChild(option);
+        }
+
+        courseSelect.disabled = !program || !year ||
+            (courses.length === 0 && !selectedCourse);
+
+        courseSelect.value = selectedCourse || '';
+
+        syncScheduleName();
+    }
+
+    if (programHiddenInput && yearSelect && courseSelect) {
+
+        /*
+         * Initial form rendering.
+         */
+        populateYearLevels(programHiddenInput.value, initialYear);
+
+        populateCourses(
+            programHiddenInput.value,
+            yearSelect.value,
+            initialCourse
+        );
+
+        /*
+         * When year level changes, update subjects and students.
+         */
+        yearSelect.addEventListener('change', function () {
+            populateCourses(
+                programHiddenInput.value,
+                yearSelect.value,
+                ''
+            );
+
+            clearStudentSelections();
+            updateStudentSelection();
+        });
+
+        /*
+         * Subject changes do not affect student eligibility.
+         */
+        courseSelect.addEventListener('change', function () {
+            syncScheduleName();
+            updateStudentSelection();
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | SCHOOL START -> ATTENDANCE START
     |--------------------------------------------------------------------------
     */
 
     const schoolStartInput = document.getElementById('school_start_time');
-    const attendanceStartInput = document.getElementById('attendance_start_time');
+
+    const attendanceStartInput = document.getElementById(
+        'attendance_start_time'
+    );
 
     if (schoolStartInput && attendanceStartInput) {
         schoolStartInput.addEventListener('change', function () {
@@ -1549,8 +2396,6 @@ document.addEventListener('DOMContentLoaded', function () {
     |--------------------------------------------------------------------------
     */
 
-    const courseSelect = document.getElementById('schedule_course');
-    const yearSelect = document.getElementById('schedule_year_level');
     const studentSearch = document.getElementById('studentSearch');
 
     const studentOptions = Array.from(
@@ -1561,66 +2406,89 @@ document.addEventListener('DOMContentLoaded', function () {
     const eligibleCount = document.getElementById('eligibleStudentCount');
     const visibleCount = document.getElementById('visibleStudentCount');
 
-    const selectedStudentsList = document.getElementById('selectedStudentsList');
-    const selectedStudentsLabel = document.getElementById('selectedStudentsLabel');
+    const selectedStudentsList = document.getElementById(
+        'selectedStudentsList'
+    );
 
-    const noMatchingStudents = document.getElementById('noMatchingStudents');
-    const clearSearchButton = document.getElementById('clearStudentSearch');
+    const selectedStudentsLabel = document.getElementById(
+        'selectedStudentsLabel'
+    );
 
-    const selectAllButton = document.getElementById('selectAllStudents');
-    const clearAllButton = document.getElementById('clearAllStudents');
+    const noMatchingStudents = document.getElementById(
+        'noMatchingStudents'
+    );
 
-    const normalize = value => String(value ?? '').trim().toLowerCase();
+    const clearSearchButton = document.getElementById(
+        'clearStudentSearch'
+    );
 
-    function isCourseMatch(option) {
-        const selectedCourse = normalize(courseSelect?.value);
+    const selectAllButton = document.getElementById(
+        'selectAllStudents'
+    );
 
-        return !selectedCourse ||
-            normalize(option.dataset.course) === selectedCourse;
+    const clearAllButton = document.getElementById(
+        'clearAllStudents'
+    );
+
+    function getStudentCheckbox(option) {
+        return option.querySelector('.student-checkbox');
     }
 
-    function isYearMatch(option) {
+    /*
+     * Student eligibility depends ONLY on Program + Year Level.
+     * Subject selection must never affect student eligibility.
+     */
+    function isEligible(option) {
+        const selectedProgram = normalizeProgram(programHiddenInput?.value);
         const selectedYear = normalize(yearSelect?.value);
 
-        return !selectedYear ||
+        if (!selectedProgram || !selectedYear) {
+            return false;
+        }
+
+        return normalizeProgram(option.dataset.program) === selectedProgram &&
             normalize(option.dataset.year) === selectedYear;
     }
 
-    function isEligible(option) {
-        return isCourseMatch(option) && isYearMatch(option);
+    function clearStudentSelections() {
+        studentOptions.forEach(option => {
+            const checkbox = getStudentCheckbox(option);
+
+            if (checkbox) {
+                checkbox.checked = false;
+            }
+
+            option.classList.remove('selected');
+        });
     }
 
     function updateStudentSelection() {
         const selected = studentOptions.filter(option => {
-            return option.querySelector('.student-checkbox').checked;
+            return getStudentCheckbox(option)?.checked;
         });
 
         const eligible = studentOptions.filter(isEligible);
+
         const searchTerm = normalize(studentSearch?.value);
 
         let visible = 0;
 
         studentOptions.forEach(option => {
-            const checkbox = option.querySelector('.student-checkbox');
-
             const matchesSearch =
                 !searchTerm ||
                 normalize(option.dataset.studentName).includes(searchTerm) ||
                 normalize(option.dataset.studentNumber).includes(searchTerm);
 
-            const matchesFilters = isEligible(option);
-
-            /*
-             * Keep selected students visible even if the schedule filters
-             * are changed, so an existing selection is not silently lost.
-             */
-            const shouldShow = checkbox.checked ||
-                (matchesFilters && matchesSearch);
+            const shouldShow = isEligible(option) && matchesSearch;
 
             option.classList.toggle('hidden', !shouldShow);
-            option.classList.toggle('selected', checkbox.checked);
 
-            if (!option.classList.contains('hidden') && matchesFilters && matchesSearch) {
+            option.classList.toggle(
+                'selected',
+                Boolean(getStudentCheckbox(option)?.checked)
+            );
+
+            if (shouldShow) {
                 visible++;
             }
         });
@@ -1648,13 +2516,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (!selected.length) {
                 const empty = document.createElement('span');
+
                 empty.className = 'selected-empty';
                 empty.textContent = 'Selected students will appear here.';
+
                 selectedStudentsList.appendChild(empty);
             } else {
                 selected.forEach(option => {
-                    const name = option.querySelector('.student-option-name')?.textContent.trim()
-                        || 'Student';
+                    const name = option.querySelector(
+                        '.student-option-name'
+                    )?.textContent.trim() || 'Student';
 
                     const chip = document.createElement('span');
                     chip.className = 'selected-student-chip';
@@ -1674,25 +2545,71 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (noMatchingStudents) {
-            const anyVisible = studentOptions.some(option => !option.classList.contains('hidden'));
-            noMatchingStudents.classList.toggle('d-none', anyVisible || studentOptions.length === 0);
+            const filtersReady =
+                Boolean(programHiddenInput?.value) &&
+                Boolean(yearSelect?.value);
+
+            const anyVisible = studentOptions.some(option => {
+                return !option.classList.contains('hidden');
+            });
+
+            noMatchingStudents.classList.toggle(
+                'd-none',
+                anyVisible || (!filtersReady && studentOptions.length === 0)
+            );
+
+            const emptyTitle = noMatchingStudents.querySelector('strong');
+            const emptyDescription = noMatchingStudents.querySelector('span');
+
+            if (!filtersReady && studentOptions.length > 0) {
+                if (emptyTitle) {
+                    emptyTitle.textContent = 'Select a program and year level';
+                }
+
+                if (emptyDescription) {
+                    emptyDescription.textContent =
+                        'Students will appear after you complete the required class filters.';
+                }
+
+                noMatchingStudents.classList.remove('d-none');
+            } else {
+                if (emptyTitle) {
+                    emptyTitle.textContent = 'No matching students found';
+                }
+
+                if (emptyDescription) {
+                    emptyDescription.textContent =
+                        'Try changing the program, year level, or search keyword.';
+                }
+            }
         }
 
         if (clearSearchButton) {
-            clearSearchButton.style.display = studentSearch?.value ? 'block' : 'none';
+            clearSearchButton.style.display =
+                studentSearch?.value ? 'block' : 'none';
         }
     }
 
-    courseSelect?.addEventListener('change', updateStudentSelection);
-    yearSelect?.addEventListener('change', updateStudentSelection);
     studentSearch?.addEventListener('input', updateStudentSelection);
 
     studentOptions.forEach(option => {
-        const checkbox = option.querySelector('.student-checkbox');
+        const checkbox = getStudentCheckbox(option);
+
         checkbox?.addEventListener('change', updateStudentSelection);
     });
 
+    /*
+    |--------------------------------------------------------------------------
+    | SELECT ALL MATCHING STUDENTS
+    |--------------------------------------------------------------------------
+    */
+
     selectAllButton?.addEventListener('click', function () {
+        if (!programHiddenInput?.value || !yearSelect?.value) {
+            alert('Please select a program and year level first.');
+            return;
+        }
+
         const searchTerm = normalize(studentSearch?.value);
 
         studentOptions.forEach(option => {
@@ -1706,7 +2623,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 normalize(option.dataset.studentNumber).includes(searchTerm);
 
             if (matchesSearch) {
-                const checkbox = option.querySelector('.student-checkbox');
+                const checkbox = getStudentCheckbox(option);
+
                 if (checkbox) {
                     checkbox.checked = true;
                 }
@@ -1716,16 +2634,22 @@ document.addEventListener('DOMContentLoaded', function () {
         updateStudentSelection();
     });
 
-    clearAllButton?.addEventListener('click', function () {
-        studentOptions.forEach(option => {
-            const checkbox = option.querySelector('.student-checkbox');
-            if (checkbox) {
-                checkbox.checked = false;
-            }
-        });
+    /*
+    |--------------------------------------------------------------------------
+    | CLEAR ALL STUDENTS
+    |--------------------------------------------------------------------------
+    */
 
+    clearAllButton?.addEventListener('click', function () {
+        clearStudentSelections();
         updateStudentSelection();
     });
+
+    /*
+    |--------------------------------------------------------------------------
+    | CLEAR SEARCH
+    |--------------------------------------------------------------------------
+    */
 
     clearSearchButton?.addEventListener('click', function () {
         if (studentSearch) {
@@ -1736,16 +2660,20 @@ document.addEventListener('DOMContentLoaded', function () {
         updateStudentSelection();
     });
 
-    updateStudentSelection();
-
     /*
     |--------------------------------------------------------------------------
-    | SCHOOL DAYS SELECTION
+    | SCHOOL DAYS
     |--------------------------------------------------------------------------
     */
 
-    const dayCheckboxes = document.querySelectorAll('.school-day-checkbox');
-    const selectedDaysLabel = document.getElementById('selectedDaysLabel');
+    const dayCheckboxes = document.querySelectorAll(
+        '.school-day-checkbox'
+    );
+
+    const selectedDaysLabel = document.getElementById(
+        'selectedDaysLabel'
+    );
+
     const clearDaysButton = document.getElementById('clearDays');
 
     function updateSelectedDays() {
@@ -1772,33 +2700,92 @@ document.addEventListener('DOMContentLoaded', function () {
         updateSelectedDays();
     });
 
-    updateSelectedDays();
-
     /*
     |--------------------------------------------------------------------------
-    | VALIDATE BEFORE SUBMITTING
+    | FORM SUBMISSION VALIDATION
     |--------------------------------------------------------------------------
     */
 
-    const studentAssignmentPanel = document.querySelector('.student-assignment-panel');
+    const studentAssignmentPanel = document.querySelector(
+        '.student-assignment-panel'
+    );
+
     const scheduleForm = studentAssignmentPanel?.closest('form');
 
     scheduleForm?.addEventListener('submit', function (event) {
+        syncScheduleName();
+
+        if (!programHiddenInput?.value) {
+            event.preventDefault();
+
+            alert('Please select a program.');
+
+            programToggle?.focus();
+
+            programToggle?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            });
+
+            return;
+        }
+
+        if (!yearSelect?.value) {
+            event.preventDefault();
+
+            alert('Please select a year level.');
+
+            yearSelect.focus();
+
+            yearSelect.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            });
+
+            return;
+        }
+
+        if (!courseSelect?.value) {
+            event.preventDefault();
+
+            alert('Please select a course or subject.');
+
+            courseSelect.focus();
+
+            courseSelect.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            });
+
+            return;
+        }
+
         const selected = studentOptions.filter(option => {
-            return option.querySelector('.student-checkbox').checked;
+            return getStudentCheckbox(option)?.checked;
         });
 
         if (selected.length === 0) {
             event.preventDefault();
 
-            alert('Please select at least one student for this schedule.');
+            alert('Please select at least one eligible student for this schedule.');
 
-            studentSearch?.focus();
-
-            studentAssignmentPanel?.scrollIntoView({
+            studentAssignmentPanel.scrollIntoView({
                 behavior: 'smooth',
                 block: 'center'
             });
+
+            return;
+        }
+
+        const invalidSelection = selected.some(option => {
+            return !isEligible(option);
+        });
+
+        if (invalidSelection) {
+            event.preventDefault();
+
+            alert('One or more selected students do not match the selected program and year level.');
+
             return;
         }
 
@@ -1816,6 +2803,16 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
     });
+
+    /*
+    |--------------------------------------------------------------------------
+    | INITIAL RENDERING
+    |--------------------------------------------------------------------------
+    */
+
+    syncScheduleName();
+    updateStudentSelection();
+    updateSelectedDays();
 
 });
 </script>

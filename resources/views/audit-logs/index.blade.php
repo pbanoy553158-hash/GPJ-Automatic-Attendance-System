@@ -1,10 +1,10 @@
-
 @extends('layouts.app')
 
 @section('title', 'Audit Logs')
 @section('page-heading', 'Audit Logs')
 
 @section('content')
+
 <style>
     .management-page {
         max-width: 1500px;
@@ -55,8 +55,6 @@
         gap: 13px;
     }
 
-    /* Hero icon without background box */
-
     .hero-icon {
         width: auto;
         height: auto;
@@ -86,7 +84,7 @@
         line-height: 1.6;
     }
 
-    /* GENERAL CARD */
+    /* CARDS */
 
     .management-card {
         background: var(--bs-body-bg, #fff);
@@ -104,8 +102,6 @@
         margin-bottom: 18px;
         min-width: 0;
     }
-
-    /* Section icons without background boxes */
 
     .section-icon {
         width: auto;
@@ -149,7 +145,7 @@
         white-space: nowrap;
     }
 
-    /* SEARCH AND FILTERS */
+    /* FILTERS */
 
     .filter-grid {
         display: grid;
@@ -236,12 +232,14 @@
     .table-wrap {
         overflow-x: auto;
         width: 100%;
+        border-radius: 10px;
     }
 
     .audit-table {
         width: 100%;
         min-width: 920px;
         border-collapse: collapse;
+        table-layout: auto;
     }
 
     .audit-table th {
@@ -266,7 +264,7 @@
         vertical-align: middle;
     }
 
-    .audit-table tr:last-child td {
+    .audit-table tbody tr:last-child td {
         border-bottom: 0;
     }
 
@@ -316,30 +314,46 @@
         white-space: nowrap;
     }
 
-    /* EMPTY STATE */
+    /* EMPTY TABLE ROW */
+
+    .audit-table .empty-row td {
+        padding: 0;
+        border-bottom: 0;
+    }
 
     .empty-state {
+        min-height: 260px;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
         text-align: center;
         padding: 45px 20px;
         color: #64748b;
+        box-sizing: border-box;
     }
 
     .empty-state i {
-        font-size: 30px;
+        display: block;
+        font-size: 34px;
         color: #cbd5e1;
-        margin-bottom: 10px;
+        margin-bottom: 13px;
+        line-height: 1;
     }
 
     .empty-state h4 {
         font-size: 15px;
         font-weight: 750;
         color: #334155;
-        margin-bottom: 5px;
+        margin: 0 0 6px;
     }
 
     .empty-state p {
         font-size: 12px;
+        line-height: 1.6;
         margin: 0;
+        max-width: 380px;
     }
 
     /* PAGINATION */
@@ -466,6 +480,11 @@
             max-width: 100%;
             overflow-x: auto;
         }
+
+        .empty-state {
+            min-height: 220px;
+            padding: 35px 15px;
+        }
     }
 </style>
 
@@ -480,7 +499,6 @@
 
             <div>
                 <h2>Audit Logs</h2>
-
                 <p>
                     Monitor user activities and keep track of important changes
                     made throughout the attendance system.
@@ -508,7 +526,6 @@
 
                 <div class="filter-field">
                     <label for="search">Search</label>
-
                     <input
                         type="search"
                         name="search"
@@ -520,7 +537,6 @@
 
                 <div class="filter-field">
                     <label for="module">Module</label>
-
                     <select name="module" id="module">
                         <option value="">All Modules</option>
 
@@ -537,7 +553,6 @@
 
                 <div class="filter-field">
                     <label for="action">Action</label>
-
                     <select name="action" id="action">
                         <option value="">All Actions</option>
 
@@ -566,6 +581,7 @@
 
             </div>
         </form>
+
     </div>
 
     {{-- AUDIT RECORDS --}}
@@ -588,102 +604,130 @@
             </span>
         </div>
 
+        <div class="table-wrap">
+
+            <table class="audit-table">
+
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Module</th>
+                        <th>Description</th>
+                        <th>Record</th>
+                        <th>Date &amp; Time</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @forelse($logs as $log)
+
+                        <tr>
+
+                            {{-- USER --}}
+                            <td>
+                                <span class="user-name">
+                                    {{ $log->user?->name ?? 'System / Deleted User' }}
+                                </span>
+
+                                @if($log->user?->email)
+                                    <span class="sub-text">
+                                        {{ $log->user->email }}
+                                    </span>
+                                @endif
+                            </td>
+
+                            {{-- ACTION --}}
+                            <td>
+                                <span class="action-badge">
+                                    {{ ucfirst(str_replace('_', ' ', $log->action)) }}
+                                </span>
+                            </td>
+
+                            {{-- MODULE --}}
+                            <td>
+                                @if($log->module)
+                                    <span class="module-badge">
+                                        {{ $log->module }}
+                                    </span>
+                                @else
+                                    <span class="sub-text">Not specified</span>
+                                @endif
+                            </td>
+
+                            {{-- DESCRIPTION --}}
+                            <td class="description-cell">
+                                {{ $log->description ?: 'No description provided.' }}
+                            </td>
+
+                            {{-- RECORD --}}
+                            <td>
+                                @if($log->record_type || $log->record_id)
+
+                                    <span class="user-name">
+                                        {{ class_basename($log->record_type ?? 'Record') }}
+                                    </span>
+
+                                    @if($log->record_id)
+                                        <span class="sub-text">
+                                            ID: {{ $log->record_id }}
+                                        </span>
+                                    @endif
+
+                                @else
+                                    —
+                                @endif
+                            </td>
+
+                            {{-- DATE AND TIME --}}
+                            <td>
+                                @if($log->created_at)
+
+                                    <span class="date-text">
+                                        {{ $log->created_at->format('M d, Y') }}
+                                    </span>
+
+                                    <span class="sub-text">
+                                        {{ $log->created_at->format('h:i:s A') }}
+                                    </span>
+
+                                @else
+                                    —
+                                @endif
+                            </td>
+
+                        </tr>
+
+                    @empty
+
+                        {{-- EMPTY STATE: ONE ROW SPANNING ALL SIX COLUMNS --}}
+                        <tr class="empty-row">
+                            <td colspan="6">
+                                <div class="empty-state">
+                                    <i class="bi bi-clipboard-x"></i>
+
+                                    <h4>No Audit Records Found</h4>
+
+                                    <p>
+                                        There are no activity records matching your search or filters.
+                                        Try changing your search criteria or reset the filters.
+                                    </p>
+                                </div>
+                            </td>
+                        </tr>
+
+                    @endforelse
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {{-- PAGINATION: ONLY SHOW WHEN RECORDS EXIST --}}
         @if($logs->isNotEmpty())
 
-            <div class="table-wrap">
-                <table class="audit-table">
-
-                    <thead>
-                        <tr>
-                            <th>User</th>
-                            <th>Action</th>
-                            <th>Module</th>
-                            <th>Description</th>
-                            <th>Record</th>
-                            <th>Date &amp; Time</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        @foreach($logs as $log)
-                            <tr>
-
-                                {{-- USER --}}
-                                <td>
-                                    <span class="user-name">
-                                        {{ $log->user?->name ?? 'System / Deleted User' }}
-                                    </span>
-
-                                    @if($log->user?->email)
-                                        <span class="sub-text">
-                                            {{ $log->user->email }}
-                                        </span>
-                                    @endif
-                                </td>
-
-                                {{-- ACTION --}}
-                                <td>
-                                    <span class="action-badge">
-                                        {{ ucfirst(str_replace('_', ' ', $log->action)) }}
-                                    </span>
-                                </td>
-
-                                {{-- MODULE --}}
-                                <td>
-                                    @if($log->module)
-                                        <span class="module-badge">
-                                            {{ $log->module }}
-                                        </span>
-                                    @else
-                                        <span class="sub-text">Not specified</span>
-                                    @endif
-                                </td>
-
-                                {{-- DESCRIPTION --}}
-                                <td class="description-cell">
-                                    {{ $log->description ?: 'No description provided.' }}
-                                </td>
-
-                                {{-- RECORD --}}
-                                <td>
-                                    @if($log->record_type || $log->record_id)
-                                        <span class="user-name">
-                                            {{ class_basename($log->record_type ?? 'Record') }}
-                                        </span>
-
-                                        @if($log->record_id)
-                                            <span class="sub-text">
-                                                ID: {{ $log->record_id }}
-                                            </span>
-                                        @endif
-                                    @else
-                                        —
-                                    @endif
-                                </td>
-
-                                {{-- DATE AND TIME --}}
-                                <td>
-                                    @if($log->created_at)
-                                        <span class="date-text">
-                                            {{ $log->created_at->format('M d, Y') }}
-                                        </span>
-
-                                        <span class="sub-text">
-                                            {{ $log->created_at->format('h:i:s A') }}
-                                        </span>
-                                    @else
-                                        —
-                                    @endif
-                                </td>
-
-                            </tr>
-                        @endforeach
-                    </tbody>
-
-                </table>
-            </div>
-
-            {{-- PAGINATION --}}
             <div class="pagination-container">
 
                 <div class="pagination-info">
@@ -702,22 +746,10 @@
 
             </div>
 
-        @else
-
-            {{-- EMPTY STATE --}}
-            <div class="empty-state">
-                <i class="bi bi-clipboard-x"></i>
-
-                <h4>No Audit Records Found</h4>
-
-                <p>
-                    There are no activity records matching your search or filters.
-                </p>
-            </div>
-
         @endif
 
     </div>
 
 </div>
+
 @endsection

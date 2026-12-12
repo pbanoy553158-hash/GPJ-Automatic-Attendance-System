@@ -1,19 +1,23 @@
 
 <?php
 
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\StudentController;
-use App\Http\Controllers\GuardianController;
-use App\Http\Controllers\RfidCardController;
-use App\Http\Controllers\FingerprintController;
 use App\Http\Controllers\AttendanceMonitoringController;
 use App\Http\Controllers\AttendanceSessionController;
+use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClassroomAutomationController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\FingerprintController;
+use App\Http\Controllers\GuardianController;
+use App\Http\Controllers\ModulePlaceholderController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RfidCardController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SmsNotificationController;
-use App\Http\Controllers\AuditLogController;
-use App\Http\Controllers\ModulePlaceholderController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\SystemSettingsController;
+use App\Http\Controllers\UserManagementController;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Support\Facades\Route;
 
@@ -52,7 +56,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware([
     'auth',
-    EnsureUserHasRole::class . ':admin,staff',
+    EnsureUserHasRole::class.':admin,staff',
 ])->group(function () {
 
     /*
@@ -133,7 +137,7 @@ Route::middleware([
     */
 
     Route::middleware([
-        EnsureUserHasRole::class . ':admin',
+        EnsureUserHasRole::class.':admin',
     ])->group(function () {
 
         Route::post('/rfid/{rfid}/authorize-edit', [
@@ -155,7 +159,7 @@ Route::middleware([
     */
 
     Route::middleware([
-        EnsureUserHasRole::class . ':admin',
+        EnsureUserHasRole::class.':admin',
     ])->prefix('schedules')->name('schedules.')->group(function () {
 
         Route::get('/', [ScheduleController::class, 'index'])
@@ -197,11 +201,60 @@ Route::middleware([
     */
 
     Route::middleware([
-        EnsureUserHasRole::class . ':admin',
+        EnsureUserHasRole::class.':admin',
     ])->prefix('admin/audit-logs')->name('audit-logs.')->group(function () {
 
         Route::get('/', [AuditLogController::class, 'index'])
             ->name('index');
+
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Administration - Admin Only
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware([
+        EnsureUserHasRole::class.':admin',
+    ])->prefix('admin')->name('admin.')->group(function () {
+
+        Route::resource('devices', DeviceController::class)
+            ->except([
+                'show',
+                'destroy',
+            ]);
+
+        Route::patch('/devices/{device}/toggle-active', [
+            DeviceController::class,
+            'toggleActive',
+        ])->name('devices.toggle-active');
+
+        Route::patch('/devices/{device}/rotate-token', [
+            DeviceController::class,
+            'rotateToken',
+        ])->name('devices.rotate-token');
+
+        Route::resource('users', UserManagementController::class)
+            ->except([
+                'show',
+                'destroy',
+            ]);
+
+        Route::patch('/users/{user}/toggle-active', [
+            UserManagementController::class,
+            'toggleActive',
+        ])->name('users.toggle-active');
+
+        Route::get('/settings', [
+            SystemSettingsController::class,
+            'index',
+        ])->name('settings.index');
+
+        Route::put('/settings', [
+            SystemSettingsController::class,
+            'update',
+        ])->name('settings.update');
 
     });
 
@@ -266,6 +319,23 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
+    | Reports and Analytics
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/modules/reports', [
+        ReportController::class,
+        'index',
+    ])->name('reports.index');
+
+    // Export the filtered attendance report as CSV.
+    Route::get('/modules/reports/export', [
+        ReportController::class,
+        'exportCsv',
+    ])->name('reports.export');
+
+    /*
+    |--------------------------------------------------------------------------
     | SMS Notifications
     |--------------------------------------------------------------------------
     */
@@ -279,6 +349,9 @@ Route::middleware([
     |--------------------------------------------------------------------------
     | Placeholder Modules
     |--------------------------------------------------------------------------
+    |
+    | Keep this route after all specifically defined module routes.
+    |
     */
 
     Route::get('/modules/{module}', [

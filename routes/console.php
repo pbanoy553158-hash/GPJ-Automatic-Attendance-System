@@ -15,14 +15,13 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-
 /*
 |--------------------------------------------------------------------------
-| Automatic Attendance Session Ending
+| Automatic Attendance Time-Out and Session Ending
 |--------------------------------------------------------------------------
 |
-| Automatically ends active attendance sessions when the class schedule's
-| configured time_out_time is reached.
+| Automatically ends active attendance sessions and records Time Out for
+| students with a Time In when the configured class end time is reached.
 |
 */
 

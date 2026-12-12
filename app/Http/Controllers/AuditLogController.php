@@ -7,6 +7,30 @@ use Illuminate\Http\Request;
 
 class AuditLogController extends Controller
 {
+    /**
+     * All modules supported by the attendance system.
+     *
+     * Keep these names consistent with the module values
+     * written by your controllers when creating audit logs.
+     */
+    private const MODULES = [
+        'Authentication',
+        'Dashboard',
+        'Students',
+        'Guardians',
+        'RFID',
+        'Fingerprint',
+        'Devices',
+        'Schedules',
+        'Attendance Monitoring',
+        'Attendance Records',
+        'Classroom Automation',
+        'Reports',
+        'SMS',
+        'Users',
+        'Settings',
+    ];
+
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -17,7 +41,7 @@ class AuditLogController extends Controller
 
         $query = AuditLog::query()->with('user');
 
-        if (!empty($validated['search'])) {
+        if (! empty($validated['search'])) {
             $search = trim($validated['search']);
 
             $query->where(function ($q) use ($search) {
@@ -34,21 +58,18 @@ class AuditLogController extends Controller
             });
         }
 
-        if (!empty($validated['module'])) {
+        if (! empty($validated['module'])) {
             $query->where('module', $validated['module']);
         }
 
-        if (!empty($validated['action'])) {
+        if (! empty($validated['action'])) {
             $query->where('action', $validated['action']);
         }
 
-        $modules = AuditLog::query()
-            ->whereNotNull('module')
-            ->where('module', '!=', '')
-            ->distinct()
-            ->orderBy('module')
-            ->pluck('module');
+        // Always show every supported module in the dropdown.
+        $modules = self::MODULES;
 
+        // Actions remain based on actual recorded activities.
         $actions = AuditLog::query()
             ->whereNotNull('action')
             ->where('action', '!=', '')
