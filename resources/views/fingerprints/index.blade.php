@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Fingerprint Management')
@@ -124,6 +125,40 @@
         border-radius: 9px;
         font-size: 13px;
         font-weight: 600;
+    }
+
+    /* REGISTER FINGERPRINT BUTTON */
+    .btn-register-fingerprint {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 17px;
+        background: #e87924;
+        border: 1px solid #e87924;
+        border-radius: 9px;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: all .2s ease;
+        box-shadow: 0 3px 9px rgba(232,121,36,.18);
+    }
+
+    .btn-register-fingerprint:hover,
+    .btn-register-fingerprint:focus {
+        background: #d96b18;
+        border-color: #d96b18;
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 11px rgba(232,121,36,.23);
+    }
+
+    .btn-register-fingerprint i {
+        font-size: 16px;
+        line-height: 1;
     }
 
     .btn-filter {
@@ -437,9 +472,9 @@
                 </div>
             </div>
 
-            <a href="{{ route('fingerprints.create') }}" class="btn btn-light px-3 py-2">
-                <i class="bi bi-plus-circle me-1"></i>
-                Add Fingerprint
+            <a href="{{ route('fingerprints.create') }}" class="btn-register-fingerprint">
+                <i class="bi bi-fingerprint"></i>
+                Register Fingerprint
             </a>
         </div>
     </div>

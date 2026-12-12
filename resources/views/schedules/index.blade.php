@@ -55,6 +55,40 @@
         flex-shrink: 0;
     }
 
+    /* ADD SCHEDULE BUTTON */
+    .btn-add-schedule {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 17px;
+        background: #e87924;
+        border: 1px solid #e87924;
+        border-radius: 9px;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: all .2s ease;
+        box-shadow: 0 3px 9px rgba(232,121,36,.18);
+    }
+
+    .btn-add-schedule:hover,
+    .btn-add-schedule:focus {
+        background: #d96b18;
+        border-color: #d96b18;
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 5px 12px rgba(232,121,36,.24);
+    }
+
+    .btn-add-schedule i {
+        font-size: 16px;
+        line-height: 1;
+    }
+
     /* SUMMARY CARDS */
     .summary-card {
         background: var(--bs-body-bg, #fff);
@@ -519,7 +553,7 @@
             padding: 15px 18px;
         }
 
-        .management-hero .btn {
+        .management-hero .btn-add-schedule {
             width: 100%;
         }
 
@@ -561,8 +595,8 @@
 
             {{-- ADD SCHEDULE BUTTON --}}
             <a href="{{ route('schedules.create') }}"
-               class="btn btn-light px-3 py-2">
-                <i class="bi bi-plus-circle me-1"></i>
+               class="btn-add-schedule">
+                <i class="bi bi-plus-circle"></i>
                 Add Schedule
             </a>
 

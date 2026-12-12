@@ -130,6 +130,40 @@
         font-weight: 600;
     }
 
+    /* REGISTER GUARDIAN BUTTON */
+    .btn-register-guardian {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 17px;
+        background: #e87924;
+        border: 1px solid #e87924;
+        border-radius: 9px;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: all .2s ease;
+        box-shadow: 0 3px 9px rgba(232,121,36,.18);
+    }
+
+    .btn-register-guardian:hover,
+    .btn-register-guardian:focus {
+        background: #d96b18;
+        border-color: #d96b18;
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 11px rgba(232,121,36,.23);
+    }
+
+    .btn-register-guardian i {
+        font-size: 16px;
+        line-height: 1;
+    }
+
     .btn-filter {
         height: 42px;
         background: #e87924;
@@ -335,9 +369,9 @@
                 </div>
             </div>
 
-            <a href="{{ route('guardians.create') }}" class="btn btn-light px-3 py-2">
-                <i class="bi bi-person-plus me-1"></i>
-                Add Guardian
+            <a href="{{ route('guardians.create') }}" class="btn-register-guardian">
+                <i class="bi bi-person-plus"></i>
+                Register Guardian
             </a>
         </div>
     </div>

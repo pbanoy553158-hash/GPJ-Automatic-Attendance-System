@@ -57,6 +57,23 @@ class GuardianStudentProgramTest extends TestCase
             ->assertDontSee('Course not specified', false);
     }
 
+    public function test_student_table_displays_registered_program_instead_of_legacy_course(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $this->createStudent();
+
+        $this->actingAs($user)
+            ->get(route('students.index'))
+            ->assertOk()
+            ->assertSee('Program / Year', false)
+            ->assertSee('Registered Program', false)
+            ->assertDontSee('Legacy Course', false);
+    }
+
     private function createStudent(): Student
     {
         return Student::create([

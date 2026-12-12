@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'SMS Notifications')
@@ -11,7 +10,7 @@
         margin: auto;
     }
 
-    /* Page header */
+    /* PAGE HEADER */
     .management-hero {
         position: relative;
         overflow: hidden;
@@ -34,54 +33,64 @@
         pointer-events: none;
     }
 
+    /* TRANSPARENT HERO ICON - SAME AS SCHEDULE MANAGEMENT */
     .hero-icon {
-        width: 58px;
-        height: 58px;
-        border-radius: 17px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(255,255,255,.13);
-        font-size: 27px;
+        background: transparent;
+        color: #f4c99f;
+        font-size: 30px;
         flex-shrink: 0;
     }
 
-    /* Summary cards */
+    /* SUMMARY CARDS */
     .sms-summary-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
-        border-radius: 14px;
-        padding: 17px;
+        border-radius: 16px;
+        padding: 19px 20px;
         height: 100%;
-        box-shadow: 0 3px 14px rgba(0,0,0,.025);
+        box-shadow: 0 3px 14px rgba(0,0,0,.035);
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .sms-summary-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(20,30,50,.055);
     }
 
     .sms-summary-label {
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 650;
-        color: #888;
+        color: #777;
         margin-bottom: 7px;
     }
 
     .sms-summary-value {
-        font-size: 25px;
+        font-size: 28px;
         font-weight: 750;
-        color: var(--bs-body-color);
+        color: #202b3c;
         line-height: 1.2;
     }
 
     .sms-summary-icon {
-        width: 42px;
-        height: 42px;
+        width: 46px;
+        height: 46px;
         border-radius: 12px;
-        display: flex;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 19px;
+        font-size: 20px;
         flex-shrink: 0;
     }
 
-    /* Unified management card */
+    /* MANAGEMENT CARD */
     .management-card {
         background: var(--bs-body-bg);
         border: 1px solid #ececec;
@@ -113,20 +122,23 @@
         margin: 0;
     }
 
+    /* TRANSPARENT SECTION ICON - SAME AS SCHEDULE MANAGEMENT */
     .section-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(232,121,36,.10);
-        color: #e87924;
-        font-size: 19px;
+        background: transparent;
+        color: #e9b98f;
+        font-size: 25px;
         flex-shrink: 0;
     }
 
-    /* Search and filters */
+    /* SEARCH AND FILTERS */
     .management-filters {
         padding: 20px 22px;
         border-bottom: 1px solid #eeeeee;
@@ -189,39 +201,56 @@
         justify-content: center;
     }
 
-    /* Table */
+    /* TABLE */
     .management-table {
+        width: 100%;
         margin: 0;
         white-space: nowrap;
+        border-collapse: collapse;
+        border-color: #e9edf2;
     }
 
     .management-table thead th {
-        background: #fafafa;
-        color: #777;
+        background: #f8f9fa;
+        color: #667085;
         padding: 14px 15px;
         font-size: 11px;
         text-transform: uppercase;
         letter-spacing: .035em;
         font-weight: 750;
-        border-bottom: 1px solid #eeeeee;
+        border: 1px solid #e9edf2;
+        border-top: 0;
     }
 
     .management-table tbody td {
         padding: 14px 15px;
         font-size: 13px;
         vertical-align: middle;
-        border-color: #eeeeee;
+        border: 1px solid #e9edf2;
+        background: transparent;
+    }
+
+    .management-table tbody tr:nth-child(odd) {
+        background-color: #ffffff;
+    }
+
+    .management-table tbody tr:nth-child(even) {
+        background-color: #f5f6f8;
+    }
+
+    .management-table tbody tr {
+        transition: background-color .15s ease;
     }
 
     .management-table tbody tr:hover {
-        background: #fffaf5;
+        background-color: #fff7f0;
     }
 
     .management-table tbody tr:last-child td {
         border-bottom: 0;
     }
 
-    /* Notification information */
+    /* NOTIFICATION INFORMATION */
     .notification-name {
         font-weight: 650;
         color: #333;
@@ -252,7 +281,7 @@
         font-weight: 600;
     }
 
-    /* Status badges */
+    /* STATUS BADGES */
     .management-status {
         display: inline-flex;
         align-items: center;
@@ -290,11 +319,13 @@
         color: #6c757d;
     }
 
-    /* Empty state */
+    /* EMPTY STATE */
     .management-empty {
         text-align: center;
         padding: 48px 20px !important;
         white-space: normal;
+        border: 0 !important;
+        background: #fff !important;
     }
 
     .management-empty i {
@@ -314,7 +345,7 @@
         margin: 0;
     }
 
-    /* Pagination */
+    /* PAGINATION */
     .management-pagination {
         padding: 16px 22px;
         border-top: 1px solid #eeeeee;
@@ -324,9 +355,19 @@
         margin-bottom: 0;
     }
 
+    /* BREADCRUMB */
     .management-breadcrumb {
         font-size: 12px;
         color: var(--bs-secondary-color);
+    }
+
+    .management-breadcrumb a {
+        color: #e87924;
+        text-decoration: none;
+    }
+
+    .management-breadcrumb a:hover {
+        text-decoration: underline;
     }
 
     @media(max-width: 767px) {
@@ -346,15 +387,25 @@
             padding: 15px 18px;
         }
 
+        .sms-summary-card {
+            padding: 16px;
+        }
+
         .sms-summary-value {
-            font-size: 22px;
+            font-size: 25px;
+        }
+
+        .sms-summary-icon {
+            width: 40px;
+            height: 40px;
+            font-size: 17px;
         }
     }
 </style>
 
 <div class="management-page">
 
-    {{-- Page Header --}}
+    {{-- PAGE HEADER --}}
     <div class="management-hero">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 position-relative"
              style="z-index:1;">
@@ -375,15 +426,15 @@
         </div>
     </div>
 
-    {{-- Breadcrumb --}}
+    {{-- BREADCRUMB --}}
     <div class="management-breadcrumb mb-4">
         <i class="bi bi-house-door me-1"></i>
-        Dashboard
+        <a href="{{ route('dashboard') }}">Dashboard</a>
         <i class="bi bi-chevron-right mx-2"></i>
         <span class="fw-semibold text-body">SMS Notifications</span>
     </div>
 
-    {{-- SMS Summary Cards --}}
+    {{-- SMS SUMMARY CARDS --}}
     <div class="row g-3 mb-4">
 
         <div class="col-6 col-lg">
@@ -478,10 +529,10 @@
 
     </div>
 
-    {{-- Unified SMS Records Card --}}
+    {{-- MAIN SMS MANAGEMENT CARD --}}
     <div class="management-card">
 
-        {{-- Card Header --}}
+        {{-- CARD HEADER --}}
         <div class="management-card-header">
 
             <div class="d-flex align-items-center gap-3">
@@ -507,7 +558,7 @@
 
         </div>
 
-        {{-- Search and Filters --}}
+        {{-- SEARCH AND FILTERS --}}
         <div class="management-filters">
             <form method="GET"
                   action="{{ route('sms.index') }}"
@@ -596,7 +647,7 @@
             </form>
         </div>
 
-        {{-- SMS Notification Table --}}
+        {{-- SMS NOTIFICATION TABLE --}}
         <div class="table-responsive">
             <table class="table management-table align-middle">
 
@@ -635,7 +686,7 @@
 
                         <tr>
 
-                            {{-- Recipient Information --}}
+                            {{-- RECIPIENT INFORMATION --}}
                             <td>
                                 <div class="notification-name">
                                     {{ $notification->guardian?->full_name ?? 'Guardian' }}
@@ -647,7 +698,7 @@
                                 </div>
                             </td>
 
-                            {{-- Student --}}
+                            {{-- STUDENT --}}
                             <td>
                                 <div class="notification-name">
                                     {{ $notification->student?->full_name ?? 'N/A' }}
@@ -658,7 +709,7 @@
                                 </div>
                             </td>
 
-                            {{-- Event Type --}}
+                            {{-- EVENT TYPE --}}
                             <td>
                                 <span class="notification-event">
                                     <i class="bi bi-bell text-warning"></i>
@@ -666,14 +717,14 @@
                                 </span>
                             </td>
 
-                            {{-- Message --}}
+                            {{-- MESSAGE --}}
                             <td>
                                 <div class="notification-message">
                                     {{ $notification->message }}
                                 </div>
                             </td>
 
-                            {{-- Status --}}
+                            {{-- STATUS --}}
                             <td>
                                 <span class="management-status {{ $statusClass }}">
                                     <i class="bi {{ $statusIcon }}"></i>
@@ -681,7 +732,7 @@
                                 </span>
                             </td>
 
-                            {{-- Notification Date --}}
+                            {{-- NOTIFICATION DATE --}}
                             <td>
                                 <div class="fw-semibold">
                                     {{ ($notification->sent_at ?? $notification->created_at)?->format('M d, Y') ?? 'N/A' }}
@@ -717,7 +768,7 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
+        {{-- PAGINATION --}}
         @if($notifications->hasPages())
             <div class="management-pagination">
                 {{ $notifications->withQueryString()->links() }}

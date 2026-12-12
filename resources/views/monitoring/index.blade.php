@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Classroom Attendance Monitoring')
@@ -152,33 +151,19 @@
 
     /* SECTION ICONS */
 
-    .section-icon {
-        width: auto;
-        height: auto;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: transparent;
-        color: #e9b98f;
-        font-size: 25px;
-        flex-shrink: 0;
-    }
-
+    .section-icon,
     .date-section-icon {
         width: auto;
         height: auto;
         padding: 0;
         border: 0;
         border-radius: 0;
-        background: transparent;
-        color: #e9b98f;
-        font-size: 25px;
         display: flex;
         align-items: center;
         justify-content: center;
+        background: transparent;
+        color: #e9b98f;
+        font-size: 25px;
         flex-shrink: 0;
     }
 
@@ -341,7 +326,7 @@
         box-shadow: 0 0 0 4px rgba(32,164,100,.12);
     }
 
-    /* SUMMARY CARDS */
+    /* SUMMARY CARDS - MATCHED WITH SCHEDULE MANAGEMENT */
 
     .summary-grid {
         display: grid;
@@ -382,10 +367,10 @@
     }
 
     .summary-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        font-size: 18px;
+        width: 46px;
+        height: 46px;
+        border-radius: 13px;
+        font-size: 19px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -398,13 +383,6 @@
         font-weight: 750;
         color: #202b3c;
         letter-spacing: -.5px;
-    }
-
-    .summary-note {
-        color: #888;
-        font-size: 11px;
-        margin-top: 7px;
-        line-height: 1.45;
     }
 
     .summary-total .summary-icon {
@@ -884,8 +862,10 @@
             font-size: 12px;
         }
 
-        .summary-note {
-            font-size: 10px;
+        .summary-icon {
+            width: 40px;
+            height: 40px;
+            font-size: 17px;
         }
 
         .btn-past-attendance {
@@ -999,9 +979,7 @@
     {{-- BREADCRUMB --}}
     <div class="management-breadcrumb mb-4">
         <i class="bi bi-house-door me-1"></i>
-        <a href="{{ route('dashboard') }}">
-            Dashboard
-        </a>
+        <a href="{{ route('dashboard') }}">Dashboard</a>
         <i class="bi bi-chevron-right mx-2"></i>
         <span class="fw-semibold text-body">Classroom Attendance</span>
     </div>
@@ -1088,13 +1066,13 @@
     {{-- ATTENDANCE SUMMARY --}}
     <div class="summary-grid">
         @foreach([
-            ['total', 'Total Students', 'bi-people', 'Students in assigned schedules', 'summary-total', 'summaryTotal'],
-            ['present', 'Present', 'bi-check-circle', 'Successfully timed in', 'summary-present', 'summaryPresent'],
-            ['late', 'Late', 'bi-clock-history', 'Arrived after late threshold', 'summary-late', 'summaryLate'],
-            ['absent', 'Absent', 'bi-x-circle', 'No attendance recorded', 'summary-absent', 'summaryAbsent'],
-            ['excused', 'Excused', 'bi-file-earmark-check', 'Approved absences', 'summary-excused', 'summaryExcused'],
-            ['not_scanned', 'Not Yet Scanned', 'bi-hourglass-split', 'Awaiting student verification', 'summary-not-scanned', 'summaryNotscanned']
-        ] as [$key, $label, $icon, $note, $class, $elementId])
+            ['total', 'Total Students', 'bi-people', 'summary-total', 'summaryTotal'],
+            ['present', 'Present', 'bi-check-circle', 'summary-present', 'summaryPresent'],
+            ['late', 'Late', 'bi-clock-history', 'summary-late', 'summaryLate'],
+            ['absent', 'Absent', 'bi-x-circle', 'summary-absent', 'summaryAbsent'],
+            ['excused', 'Excused', 'bi-file-earmark-check', 'summary-excused', 'summaryExcused'],
+            ['not_scanned', 'Not Yet Scanned', 'bi-hourglass-split', 'summary-not-scanned', 'summaryNotscanned']
+        ] as [$key, $label, $icon, $class, $elementId])
             <div class="summary-card {{ $class }}">
                 <div class="summary-card-top">
                     <span class="summary-label">{{ $label }}</span>
@@ -1107,8 +1085,6 @@
                 <div class="summary-number" id="{{ $elementId }}">
                     {{ $initialSummary[$key] ?? 0 }}
                 </div>
-
-                <div class="summary-note">{{ $note }}</div>
             </div>
         @endforeach
     </div>
@@ -1467,7 +1443,9 @@ document.addEventListener('DOMContentLoaded', function () {
             event.attendance_status,
             ''
         )).trim().toLowerCase();
+
         const validAttendanceStatuses = ['present', 'late', 'absent'];
+
         const attendanceStatusLabel = validAttendanceStatuses.includes(
             normalizedAttendanceStatus
         )
@@ -1528,6 +1506,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 (attendanceStatusLabel
                     ? `status-${normalizedAttendanceStatus}`
                     : 'status-empty');
+
             statusElement.textContent = attendanceStatusLabel ?? '—';
         }
 
